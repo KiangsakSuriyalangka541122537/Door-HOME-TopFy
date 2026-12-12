@@ -1,0 +1,6 @@
+node_modules/
+edgeprof/
+*.png
+.vercel
+.env*
+.DS_Store

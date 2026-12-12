@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ประตูเลื่อนระแนง 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ห้องตรวจวัดชิ้นงานเหล็ก — แม่นยำ เงียบ มีชีวิตแบบจอเซนเซอร์
+   IDEA: จอสแกนเนอร์ความร้อน/แสง ที่ส่องโมเดลประตูจริง แล้วอ่านค่าทุกชิ้นได้
+   PICTURE: โมเดล 3 มิติเต็มจอ หมุน แยกชิ้น เปิด-ปิดด้วยมอเตอร์ได้จริง
+   COLOUR and TYPE: กราไฟต์ลึก เส้นฟ้าน้ำแข็ง เน้นอำพันเมื่อเลือกชิ้น · Chakra Petch + IBM Plex Sans Thai
+   LAYOUT: เวทีเต็มจอ แผงรายการซ้าย การ์ดรายละเอียดขวา แผงควบคุมล่าง แล้วต่อด้วยแปลน วัสดุ แผนตัด */
+:root{color-scheme:dark;--bg:#05090c;--pan:rgba(8,15,20,.80);--pan2:rgba(14,24,31,.92);--ln:rgba(110,214,255,.20);--ln2:rgba(110,214,255,.42);--cy:#5ddcff;--am:#ffb23e;--ink:#e2ecf1;--mut:#86a0ac;--red:#ff4d5a;--ok:#6ff0b0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.n,.hd{font-family:"Chakra Petch","IBM Plex Sans Thai",sans-serif}
+button,select,input{font:inherit;color:inherit}
+.stage{position:relative;height:100vh;min-height:660px;max-height:1000px;overflow:hidden;background:radial-gradient(120% 90% at 50% 28%,#16303c 0%,#0a161d 45%,#05090c 85%)}
+#cvbox{position:absolute;inset:0;z-index:0}#cv{position:absolute;inset:0;z-index:0;touch-action:none;cursor:grab}#cv:active{cursor:grabbing}
+#cv canvas{display:block}
+.lbl-layer{position:absolute;inset:0;pointer-events:none}
+.cn{position:absolute;width:26px;height:26px;border:2px solid var(--cy);opacity:.75;pointer-events:none;z-index:3}
+.cn.a{top:12px;left:12px;border-right:0;border-bottom:0}.cn.b{top:12px;right:12px;border-left:0;border-bottom:0}
+.cn.c{bottom:12px;left:12px;border-right:0;border-top:0}.cn.d{bottom:12px;right:12px;border-left:0;border-top:0}
+.scan{position:absolute;left:0;right:0;height:120px;top:-120px;background:linear-gradient(180deg,transparent,rgba(93,220,255,.06),transparent);pointer-events:none;animation:scan 7s linear infinite;z-index:2}
+@keyframes scan{to{top:100%}}
+@media (prefers-reduced-motion:reduce){.scan{display:none}}
+.panel{position:absolute;z-index:5;background:var(--pan);border:1px solid var(--ln);backdrop-filter:blur(8px);border-radius:4px}
+.head{top:24px;left:24px;right:24px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:10px 16px}
+.head h1{margin:0;font-size:22px;line-height:1.1;font-weight:600;letter-spacing:.01em}
+.head h1 small{display:block;font:500 13px "IBM Plex Sans Thai";color:var(--mut);margin-top:2px}
+.kp{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.kp div{border:1px solid var(--ln);padding:4px 10px;border-radius:3px;background:rgba(0,0,0,.25);font-size:13px;color:var(--mut);white-space:nowrap}
+.kp b{font:600 15px "Chakra Petch";color:var(--ink);margin-left:4px}
+.parts{top:104px;left:24px;width:236px;max-height:calc(100% - 330px);overflow:auto;padding:8px}
+.parts h3{margin:10px 8px 4px;font-size:13px;color:var(--cy);font-weight:500}
+.pr{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:1px solid transparent;padding:6px 8px;border-radius:3px;cursor:pointer;font-size:14px;line-height:1.25;min-height:34px}
+.pr:hover{background:rgba(93,220,255,.07);border-color:var(--ln)}
+.pr.on{border-color:var(--am);background:rgba(255,178,62,.10)}
+.pr i{flex:none;width:10px;height:10px;border-radius:2px}
+.pr span{flex:1}.pr em{font:500 12px "Chakra Petch";color:var(--mut);font-style:normal}
+.card{top:104px;right:24px;width:320px;max-height:calc(100% - 330px);overflow:auto;padding:16px}
+.card h2{margin:0 0 4px;font-size:20px;line-height:1.15;font-weight:600}
+.card .sub{color:var(--mut);font-size:13px;margin-bottom:10px}
+.card dl{display:grid;grid-template-columns:84px minmax(0,1fr);gap:6px 10px;margin:10px 0;font-size:14px}
+.card dt{color:var(--mut)}.card dd{margin:0}
+.card .note{border-left:2px solid var(--am);padding:6px 10px;background:rgba(255,178,62,.07);font-size:14px;margin-top:10px}
+.card svg{display:block;width:100%;height:auto;margin:6px 0}
+.ro{bottom:200px;left:50%;transform:translateX(-50%);padding:6px 14px;font:500 13px "Chakra Petch";color:var(--mut);display:flex;gap:6px 16px;flex-wrap:nowrap;white-space:nowrap}
+.ro b{color:var(--cy);font-weight:500;text-align:right}
+.legend{bottom:250px;right:24px;padding:8px 12px;font-size:13px;display:none;width:250px}
+.legend .bar{height:10px;border-radius:2px;margin:6px 0 4px;background:linear-gradient(90deg,#1b0a5e,#6a1b9a,#d81b60,#ff6d00,#ffd600,#fffde7)}
+.legend .lr{display:flex;justify-content:space-between;color:var(--mut);font-size:12px}
+.dock{left:24px;right:24px;bottom:24px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.grp{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.grp>label{font-size:13px;color:var(--mut);margin-right:2px}
+.bt{border:1px solid var(--ln2);background:rgba(93,220,255,.05);padding:6px 11px;border-radius:3px;cursor:pointer;font-size:14px;min-height:36px;white-space:nowrap}
+.bt:hover{background:rgba(93,220,255,.14)}
+.bt.on{background:var(--cy);color:#03141b;border-color:var(--cy);font-weight:600}
+.bt.go{border-color:var(--am);color:var(--am)}.bt.go.on{background:var(--am);color:#1b1000}
+.bt:focus-visible,.pr:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--am);outline-offset:2px}
+input[type=range]{width:150px;accent-color:var(--cy);height:28px}
+.val{font:500 14px "Chakra Petch";color:var(--cy);min-width:64px;text-align:right;white-space:nowrap}
+select{background:#0b141a;border:1px solid var(--ln2);border-radius:3px;padding:6px 8px;min-height:36px;font-size:14px}
+.stage.nop .parts,.stage.nop .card{display:none}
+.stage.render{background:#9fc3dc}.stage.render .cn,.stage.render .scan{display:none}
+.shotbox{position:fixed;inset:0;z-index:50;background:rgba(3,8,11,.88);display:none;place-items:center;padding:20px}.shotbox.on{display:grid}.shotbox>div{max-width:min(1200px,96vw);text-align:center}.shotbox img{max-width:100%;max-height:78vh;border:1px solid var(--ln2);border-radius:4px;display:block;margin:0 auto 10px}.shotbox p{color:var(--mut);font-size:14px;margin:0 0 10px}.shotbox a{color:var(--cy)}
+
+.help{position:absolute;z-index:4;left:50%;top:112px;transform:translateX(-50%);background:var(--pan2);border:1px solid var(--cy);border-radius:4px;padding:8px 14px;font-size:14px;display:flex;gap:6px 18px;flex-wrap:wrap;justify-content:center;max-width:min(760px,calc(100% - 24px));transition:opacity .6s;pointer-events:none}
+.help span b{color:var(--cy);font-weight:600}.help.off{opacity:0}
+.mob{display:none}
+@media (hover:none){.desk{display:none}.mob{display:inline}}
+.tip{position:absolute;z-index:8;pointer-events:none;background:var(--pan2);border:1px solid var(--cy);padding:6px 10px;border-radius:3px;font-size:13px;display:none;max-width:260px;line-height:1.35}
+.tip b{font-family:"Chakra Petch";color:var(--cy);display:block;font-size:14px}
+.tag{font:500 12px "Chakra Petch","IBM Plex Sans Thai";color:var(--ink);background:rgba(6,12,16,.86);border:1px solid var(--cy);padding:2px 7px;border-radius:2px;white-space:nowrap;pointer-events:auto;cursor:pointer;transform:translateY(-14px)}
+.tag::after{content:"";position:absolute;left:50%;bottom:-9px;width:1px;height:8px;background:var(--cy)}
+.tag.on{border-color:var(--am);color:var(--am)}
+.dimt{font:600 13px "Chakra Petch";color:#03141b;background:var(--cy);padding:1px 6px;border-radius:2px;white-space:nowrap}
+.dimt.s{background:#0b141a;color:var(--cy);border:1px solid var(--cy)}
+.load{position:absolute;inset:0;display:grid;place-items:center;z-index:9;background:var(--bg);font:500 16px "Chakra Petch";color:var(--cy);transition:opacity .5s}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);border-top:1px solid var(--ln)}
+.wrap{max-width:1240px;margin:0 auto}
+.band h2{font-size:clamp(26px,3vw,34px);line-height:1.1;margin:0 0 6px;font-weight:600;text-wrap:balance}
+.band .lead{color:var(--mut);margin:0 0 22px;max-width:70ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:22px}
+.stats div{border:1px solid var(--ln);padding:12px 14px;border-radius:4px;background:rgba(93,220,255,.03)}
+.stats b{display:block;font:600 26px/1.1 "Chakra Petch";color:var(--cy)}
+.stats span{font-size:14px;color:var(--mut)}
+.fig{position:relative;min-height:340px;border:1px solid var(--ln);border-radius:4px;background:#071016}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--ln);text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:500;font-size:13px}
+td.r,th.r{text-align:right;font-family:"Chakra Petch";white-space:nowrap}
+tfoot td{font-weight:600;color:var(--cy)}
+.scroll{overflow-x:auto}
+.cut{display:grid;gap:8px}
+.stick{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;align-items:center;font-size:13px}
+.sb{display:flex;height:30px;border:1px solid var(--ln2);border-radius:2px;overflow:hidden;background:repeating-linear-gradient(45deg,rgba(255,77,90,.12) 0 6px,transparent 6px 12px)}
+.sb div{background:rgba(93,220,255,.18);border-right:2px solid var(--bg);display:grid;place-items:center;font:500 12px "Chakra Petch";color:var(--ink);overflow:hidden;white-space:nowrap}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px}
+ol.steps{padding-left:22px;margin:0}ol.steps li{margin-bottom:8px}
+.small{font-size:13px;color:var(--mut)}
+.wn{font-style:normal;font-weight:400}
+.warn{border-left:2px solid var(--red);background:rgba(255,77,90,.09);padding:6px 10px;font-size:14px;margin-top:8px}
+.card h3.hd{font-size:15px;color:var(--cy);margin:14px 0 2px;font-weight:500}
+.st{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;border:1px solid currentColor;white-space:nowrap}.st.buy{color:var(--am)}.st.opt{color:var(--mut)}.st.set{color:var(--ok)}.st.own,.st.none{color:var(--mut)}
+.sim{top:104px;right:24px;width:380px;max-height:calc(100% - 330px);overflow:auto;padding:12px 14px;display:none}
+.stage.simon .sim{display:block}.stage.simon .card{display:none}
+.sim h2{margin:0;font-size:19px;font-weight:600}.sim .sub{color:var(--mut);font-size:13px;margin:2px 0 8px}
+.scb{display:grid;grid-template-columns:1fr 1fr;gap:4px}.scb .bt{text-align:left;font-size:13px;min-height:32px;padding:4px 8px;white-space:normal;line-height:1.2}.scb .bt b{font-family:"Chakra Petch";margin-right:3px}
+.srow{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:8px;font-size:13px;color:var(--mut)}.srow .bt{min-height:32px;font-size:13px;padding:4px 9px}.srow input[type=range]{width:110px}
+.lg{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:13px;margin:10px 0 4px}
+.lg i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#33444d;margin-right:6px;vertical-align:middle}.lg i.on{background:var(--ok);box-shadow:0 0 6px var(--ok)}.lg i.bad{background:var(--red);box-shadow:0 0 6px var(--red)}
+table.bt2{font-size:12px;margin-top:6px}table.bt2 td,table.bt2 th{padding:3px 4px}
+.log{list-style:none;margin:8px 0 0;padding:6px 0 0;font-size:12.5px;line-height:1.4;max-height:300px;overflow:auto;border-top:1px solid var(--ln)}
+.log li{padding:3px 0;border-bottom:1px dashed rgba(110,214,255,.12)}.log b{font:500 12px "Chakra Petch";color:var(--mut)}.log em{font-style:normal;color:var(--cy)}
+.log li.ok{color:var(--ok)}.log li.bad{color:#ff8a93}.log li.cmd{color:var(--am)}.log li.h{color:var(--cy);font-weight:600}
+.wleg{bottom:250px;right:24px;width:250px;padding:8px 12px;font-size:13px;display:none}.stage.wireon .wleg{display:block}
+.wleg ul{list-style:none;margin:6px 0;padding:0}.wleg li{display:flex;align-items:center;gap:4px;margin:2px 0}.wleg i,i.sw{display:inline-block;width:16px;height:6px;border-radius:2px}
+.wl{font:500 10.5px "Chakra Petch";color:#fff;background:rgba(10,20,26,.82);border:1px solid rgba(93,220,255,.5);padding:0 4px;border-radius:2px;white-space:nowrap;pointer-events:none}
+.wl.b{font-size:12px;border-color:var(--am);color:var(--am)}
+tr.bomr{cursor:pointer}tr.bomr:hover{background:rgba(93,220,255,.06)}tr.bomr.done td{opacity:.55}.ck{white-space:nowrap;cursor:pointer;font-size:14px}.ck input{width:18px;height:18px;vertical-align:middle;accent-color:var(--ok)}
+.opts{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:12px;font-size:14px;align-items:center}
+@media (max-width:900px){
+ .sim{order:4}.wleg{display:none!important}
+ .stage{height:auto;min-height:0;display:flex;flex-direction:column;overflow:visible}
+ #cvbox{position:relative;inset:auto;height:62vh;min-height:380px;order:2}
+ #pfig{min-height:190px!important}
+ .panel{position:static;margin:8px 12px;max-height:none;width:auto}
+ .head{order:1;margin-top:12px}.kp{margin-left:0}
+ .dock{order:3}.card{order:4}.parts{order:5}.ro,.legend{display:none!important}
+ .cn,.scan{display:none}
+
+ .help{top:8px;font-size:13px}
+ .stick{grid-template-columns:1fr}
+}
+.fsBtn{margin-left:4px}.mini,.miniShow{display:none}
+.stage.imm{position:fixed!important;inset:0;width:100vw;height:100vh;height:100dvh;max-height:none!important;min-height:0!important;z-index:1000;display:block!important;overflow:hidden!important}
+.stage.imm>.panel,.stage.imm .cn,.stage.imm .scan,.stage.imm .help{display:none!important}
+.stage.imm #cvbox{position:absolute!important;inset:0!important;height:auto!important;min-height:0!important}
+.stage.imm .mini{display:flex;position:absolute;z-index:40;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));gap:6px;padding:6px;border-radius:14px;background:rgba(6,14,18,.8);border:1px solid var(--ln2);flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 24px)}
+.mini .bt{min-height:44px;min-width:44px;font-size:15px}
+.stage.imm.clean .mini{display:none}
+.stage.imm.clean .miniShow{display:flex;position:absolute;z-index:40;top:max(12px,env(safe-area-inset-top));right:12px;width:46px;height:46px;border-radius:50%;align-items:center;justify-content:center;background:rgba(6,14,18,.55);border:1px solid var(--ln2);color:var(--ink);font-size:20px;opacity:.8;cursor:pointer}
+.stage.imm.immdock #dock{display:flex!important;position:absolute!important;left:12px;right:12px;bottom:84px;margin:0;max-height:46vh;overflow:auto;z-index:41}
+body.imm-on{overflow:hidden}
+body.touch .panel,body.lite .panel{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--pan2)}
+body.touch .scan,body.lite .scan{display:none}
+.chk td.ok{color:var(--ok)}.chk td.bad{color:var(--red)}.chk td.mid{color:var(--am)}
+#beamSvg{width:100%;height:auto;display:block}
+tr.pg td{background:rgba(93,220,255,.07);font-weight:600}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}input[type=range]{width:120px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="config.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"}}</script>
+</head>
+<body>
+<section class="stage" id="stage">
+  <div id="cvbox"><div id="cv"></div>
+    <div class="help" id="help" aria-hidden="true">
+      <span class="desk"><b>ลากซ้าย</b> หมุนรอบทิศ</span><span class="desk"><b>ลากขวา</b> เลื่อนภาพ</span><span class="desk"><b>ล้อเมาส์</b> ซูมเข้าหาเมาส์</span><span class="desk"><b>ดับเบิลคลิก</b> ซูมตรงจุดนั้น</span>
+      <span class="mob"><b>1 นิ้วลาก</b> หมุน</span><span class="mob"><b>2 นิ้วบีบ/ถ่าง</b> ซูม</span><span class="mob"><b>2 นิ้วลาก</b> เลื่อน</span><span class="mob"><b>แตะ 2 ครั้ง</b> ซูมตรงจุดนั้น</span>
+      <span class="desk"><b>R</b> กลับมุมเริ่ม</span><span class="mob"><b>ปุ่ม 3 มิติ</b> กลับมุมเริ่ม</span>
+    </div>
+<div class="load" id="load">กำลังโหลดโมเดล 3 มิติ…</div></div>
+  <i class="cn a"></i><i class="cn b"></i><i class="cn c"></i><i class="cn d"></i><div class="scan"></div>
+  <header class="panel head">
+    <h1>ประตูรั้วเลื่อนอัตโนมัติ ระแนงเหล็ก<small>แบบจำลองขนาดจริง หน่วยมิลลิเมตร · คลิกชิ้นส่วนเพื่อดูสเปก · หมุนได้รอบทิศ ใช้เมาส์หรือนิ้วก็ได้</small></h1>
+    <div class="kp" id="kp"></div><button class="bt fsBtn go" id="bFs" title="ดูเต็มจอ ซ่อนเมนู (ปุ่ม F)">⛶ เต็มจอ</button>
+  </header>
+  <nav class="panel parts" id="parts" aria-label="รายการชิ้นส่วน"></nav>
+  <aside class="panel card" id="card" aria-live="polite"></aside>
+  <div class="panel ro" id="ro"></div>
+  <aside class="panel sim" id="sim" aria-live="polite"><h2>จำลองสถานการณ์</h2><div class="sub">ESP32 กับบอร์ด BSM ทำงานตามกฎเดียวกับเฟิร์มแวร์ · บอกทุกขั้นว่าเกิดอะไรเพราะอะไร</div>
+   <div class="scb" id="scb"></div>
+   <div class="srow"><label>รถที่วิ่ง <select id="simVeh"><option value="vios">Toyota Vios</option><option value="dmax">Isuzu D-Max</option><option value="moto">มอเตอร์ไซค์ไฟฟ้า</option></select></label><label for="simSpd">ความเร็ว</label><input id="simSpd" type="range" min="1" max="30" value="6"><span class="val" id="simSpdV">×6</span></div>
+   <div class="srow"><button class="bt go" id="simPlay">⏸ หยุดชั่วคราว</button><button class="bt" id="simRe">↺ เล่นใหม่</button><button class="bt" id="simX">ปิดจำลอง</button></div>
+   <div class="srow">สั่งเอง <button class="bt" data-u="remote">รีโมท</button><button class="bt" data-u="wall">สวิตช์ผนัง</button><button class="bt" data-u="phone">มือถือ</button></div>
+   <div id="lights"></div><ol class="log" id="slog"></ol></aside>
+  <div class="panel wleg" id="wleg"></div>
+  <div class="panel legend" id="legend"><b class="hd">โหมดความร้อน: น้ำหนักต่อชิ้น</b><div class="bar"></div><div class="lr"><span>เบา</span><span>≈ 15 kg</span><span>หนัก</span></div></div>
+  <div class="panel dock" id="dock">
+    <div class="grp"><label for="ex">แยกชิ้นส่วน</label><input id="ex" type="range" min="0" max="100" value="0"><span class="val" id="exv">0%</span><button class="bt" id="bEx">แยก</button></div>
+    <div class="grp"><label for="op">ตำแหน่งบาน</label><input id="op" type="range" min="0" max="5000" value="0"><span class="val" id="opv">0 มม.</span><button class="bt go" id="bPlay">▶ เปิด</button><button class="bt" id="bSpd" title="ความเร็ว">×1 จริง</button></div>
+    <div class="grp" id="views"><label>มุมมอง</label><button class="bt on" data-v="iso">3 มิติ</button><button class="bt" data-v="front">หน้า</button><button class="bt" data-v="top">บน</button><button class="bt" data-v="side">ข้าง</button><button class="bt" data-v="in">ด้านใน</button><button class="bt" data-v="motor">มอเตอร์</button><button class="bt" data-v="box">กล่องคุม</button><button class="bt" data-v="sim">ถนน</button></div>
+    <div class="grp" id="modes"><label>โหมด</label><button class="bt on" data-m="real">จริง</button><button class="bt" data-m="xray">X-ray</button><button class="bt" data-m="heat">ความร้อน</button><button class="bt on" id="tScene" title="สลับฉากเรนเดอร์สมจริง / แบบแปลน">ฉากสมจริง</button><button class="bt" id="bShot" title="บันทึกภาพมุมปัจจุบัน">บันทึกภาพ</button></div>
+    <div class="grp"><button class="bt" id="tDim">ระยะ</button><button class="bt" id="tLbl">ป้ายชื่อ</button><button class="bt" id="tBeam">ลำแสงเซนเซอร์</button><button class="bt" id="tWire">สายไฟ</button><button class="bt" id="tBle">วง BLE</button><button class="bt go" id="tSim">สถานการณ์</button><button class="bt" id="tRot">หมุนเอง</button><button class="bt" id="tPan">ซ่อนแผง</button>
+      <label for="fin">สีระแนง</label><select id="fin"><option value="py">ไม้พะยูงทอง</option><option value="mp">ไม้เมเปิ้ล</option><option value="ok">ไม้โอ๊ค</option><option value="st">ไม้สักทอง</option><option value="jj">ไม้จามจุรี</option><option value="rd">ไม้แดง</option><option value="g">เทาดำ (ไม่มีลาย)</option></select><label for="qual">คุณภาพภาพ</label><select id="qual"><option value="auto">อัตโนมัติ</option><option value="smooth">ลื่นสุด (iPad รุ่นเก่า)</option><option value="sharp">คมสุด</option></select></div>
+  </div>
+  <div class="mini" id="mini" role="toolbar" aria-label="ปุ่มลัดตอนเต็มจอ"><button class="bt go" id="mPlay">▶ เปิด</button><button class="bt" id="mView">มุม: 3 มิติ</button><button class="bt" id="mX">X-ray</button><button class="bt" id="mLbl">ป้ายชื่อ</button><button class="bt" id="mHome" title="กลับมุมเริ่ม" aria-label="กลับมุมเริ่ม">⟲</button><button class="bt" id="mMenu">☰ เมนู</button><button class="bt" id="mHide">ซ่อนปุ่ม</button><button class="bt" id="mExit">✕ ออก</button></div>
+  <button class="miniShow" id="miniShow" aria-label="แสดงปุ่ม">☰</button>
+  <div class="tip" id="tip"></div>
+  <div class="shotbox" id="shotbox" role="dialog" aria-label="ภาพที่บันทึก"><div><img id="shotImg" alt="ภาพเรนเดอร์ประตูรั้ว"><p>คลิกขวาที่ภาพแล้วเลือก "บันทึกรูปภาพ" · บนมือถือ/iPad ให้กดค้างที่ภาพ</p><button class="bt" id="shotX">ปิด</button></div></div>
+</section>
+
+<section class="band" id="plan"><div class="wrap">
+  <h2>ใช้แนวรั้ว 10.5 เมตร ลึกเข้าในบ้าน 0.5 เมตร</h2>
+  <p class="lead">บานยาว 5.5 ม. ต้องมีที่จอดบานข้างช่องทางอีก 5.5 ม. ช่องรถผ่านจริงเหลือ 5.0 ม. เพราะบานต้องคาบล้อประคองและเฟืองมอเตอร์ไว้ตลอดเวลา</p>
+  <div class="stats" id="stats"></div>
+  <div class="fig" id="pfig" style="min-height:300px"><svg id="psvg" role="img" aria-label="แปลนมองจากด้านบน"></svg></div>
+  <p class="small">แปลนมองจากด้านบน · เส้นทึบ = บานตอนปิด · เส้นประ = บานตอนเปิดสุด · ฝั่งบนของภาพ = ถนน · ฝั่งล่าง = ในบ้าน (มองจากในบ้าน มอเตอร์อยู่ขวา)</p>
+</div></section>
+
+<section class="band" id="struct"><div class="wrap">
+  <h2>โครงสร้างและฐานราก: ซื้ออะไร กี่เส้น กี่บาท</h2>
+  <p class="lead">คิดจากแบบนี้ทุกชิ้น: เสาประคอง เสารับบาน คานใต้ราง และฐานเสา ออกแบบตามมาตรฐานสากล (ACI 318, IBC, ASTM F2200, NEC) และมาตรฐานไทย (มยผ. 1311-50, มอก.) ราคาเป็นราคาประมาณของร้านวัสดุ แก้ได้ในไฟล์ config.js หัวข้อ STRUCT</p>
+  <div class="stats" id="stStats"></div>
+  <h3 class="hd" style="font-size:20px;margin:0 0 8px">ตรวจตามมาตรฐาน</h3><div class="scroll"><table class="stack chk" id="tChk"></table></div>
+  <div class="cols" style="margin-top:26px">
+   <div><h3 class="hd" style="font-size:20px;margin:0 0 8px">เสาแต่ละต้นใช้อะไร</h3><div class="scroll"><table class="stack" id="tPost"></table></div></div>
+   <div><h3 class="hd" style="font-size:20px;margin:0 0 8px">หน้าตัดคานใต้ราง + ฐานเสา</h3><div class="fig" style="min-height:0"><svg id="beamSvg" viewBox="0 0 560 400" role="img" aria-label="หน้าตัดคานใต้รางและฐานเสา"></svg></div></div>
+  </div>
+  <h3 class="hd" style="font-size:20px;margin:26px 0 8px">เหล็กรูปพรรณและอลูมิเนียม (ขายเส้นละ 6 ม.)</h3><div class="scroll"><table class="stack" id="tSteel"></table></div>
+  <h3 class="hd" style="font-size:20px;margin:26px 0 8px">คอนกรีตและเหล็กเสริม</h3><div class="scroll"><table class="stack" id="tConc"></table></div>
+  <h3 class="hd" style="font-size:20px;margin:26px 0 8px">วัสดุสิ้นเปลืองและงานสี</h3><div class="scroll"><table class="stack" id="tCons"></table></div>
+  <div class="warn">ราคาไม่รวมค่าแรงช่าง ค่าขนส่ง และค่าเช่าเครื่องมือ · ราคาเหล็กขึ้นลงตามตลาด ถามร้านก่อนสั่ง · ถ้าดินหน้างานเป็นดินถมใหม่หรือดินอ่อนมาก ให้วิศวกรตรวจฐานรากก่อนเท</div>
+</div></section>
+
+<section class="band" id="elec"><div class="wrap">
+  <h2>แผนผังสายไฟและขา GPIO</h2>
+  <p class="lead">กดปุ่ม "สายไฟ" ใต้โมเดลเพื่อดูทุกเส้นในสามมิติ (มองทะลุพื้นและฝาครอบ) ซูมเข้าใกล้กล่องหรือบอร์ดจะเห็นชื่อขั้ว · ค่าเริ่มต้นตั้งใน config.js เลือกด้านล่างเพื่อดูอีกแบบได้ทันที</p>
+  <div class="cols">
+   <div><h3 class="hd" style="font-size:20px;margin:0 0 8px">GPIO map · ESP32-WROOM-32U</h3><div class="scroll"><table class="stack" id="tGpio"></table></div>
+    <div class="warn">ห้ามใช้ GPIO 0, 2, 5, 12, 15, 1, 3 — กระตุกตอนบูต ทำให้ประตูขยับเองหลังไฟกลับมา</div>
+    <div class="warn">ห้ามใช้ GPIO 34–39 กับเซนเซอร์ — ไม่มี pull-up ในตัว</div>
+    <div class="opts"><label>บอร์ด BSM มีขั้ว <select id="relMode"><option value="dual">OPEN / CLOSE แยก (รีเลย์ 2 ช่อง)</option><option value="step">STEP ขั้วเดียว (รีเลย์ช่องเดียว)</option></select></label><label class="ck"><input type="checkbox" id="rxOn"> ใช้ RXB6 ต่อ GPIO27</label></div></div>
+   <div><h3 class="hd" style="font-size:20px;margin:0 0 8px">เส้นทางสาย 9 เส้น</h3><div class="scroll"><table class="stack" id="tRoute"></table></div></div>
+  </div>
+</div></section>
+
+<section class="band" id="buy"><div class="wrap">
+  <h2>รายการซื้ออุปกรณ์ไฟฟ้า ควบคุม และบีคอน</h2>
+  <p class="lead">ราคาตามที่สำรวจไว้ แก้ได้ใน config.js · ติ๊ก "ซื้อแล้ว" จะจำไว้ในเครื่องนี้ · กดที่แถวเพื่อให้กล้องบินไปที่ชิ้นนั้น</p>
+  <div class="stats" id="buyStats"></div>
+  <div class="scroll"><table class="stack" id="tBuy"></table></div>
+  <h3 class="hd" style="margin:28px 0 8px;font-size:20px">ตัดออก ไม่ซื้อ</h3>
+  <div class="scroll"><table class="stack" id="tEx"></table></div>
+</div></section>
+
+<section class="band" id="bom"><div class="wrap">
+  <h2>รายการวัสดุและอุปกรณ์</h2>
+  <p class="lead">ความยาวตัดทุกเส้นคิดจากแบบจำลอง น้ำหนักคำนวณจากหน้าตัดจริง (เหล็ก 7.85 กก./ลิตร · อลูมิเนียม 2.71 กก./ลิตร) จำนวนเส้นคิดจากเหล็กยาวมาตรฐาน 6 เมตร</p>
+  <div class="scroll"><table class="stack" id="tCut"></table></div>
+  <h3 class="hd" style="margin:28px 0 8px;font-size:20px">อุปกรณ์สำเร็จรูปและงานปูน</h3>
+  <div class="scroll"><table class="stack" id="tHw"></table></div>
+</div></section>
+
+<section class="band" id="cut"><div class="wrap">
+  <h2>แผนตัดวัสดุเส้นละ 6 เมตร</h2>
+  <p class="lead">จัดชิ้นยาวก่อน แล้วใส่ชิ้นสั้นลงในเศษที่เหลือ เผื่อรอยใบตัด 3 มม. ต่อรอย ส่วนลายขีดแดงคือเศษเหลือ</p>
+  <div class="cut" id="cutPlan"></div>
+</div></section>
+
+<section class="band" id="notes"><div class="wrap cols">
+  <div><h2>ลำดับติดตั้ง</h2><ol class="steps">
+    <li>ขุดหลุมฐานเสา 600×600 ลึก 1,000 มม. 3 จุด และร่องคาน 250×400 ยาว 10.7 ม. เทคอนกรีตหยาบรองก้น 50 มม. ผูกเหล็ก 4-DB12 ปลอก RB6 @150 หนุนลูกปูนให้หุ้มเหล็ก 75 มม. (ACI 318) เสียบหนวดกุ้งยึดรางทุก 450 แล้วเทคาน ฐานเสา และฐานมอเตอร์พร้อมกัน บ่มน้ำ 7 วัน</li>
+    <li>ฝังเสารับบานและเสาประคอง 600 มม. (ใส่ DB12 สอดกากบาทใต้เสา) ตั้งดิ่งสองแกน รอปูนแข็ง 3–7 วัน</li>
+    <li>วางรางเหล็กฉากคว่ำ ตั้งระดับให้สันรางสูง 28 มม. ตลอดแนว เชื่อมตัวหยุดปลายราง</li>
+    <li>ประกอบโครงเหล็กบานบนโต๊ะเรียบ วัดทแยงสองเส้นให้เท่ากัน (≈5,621 มม.) เชื่อมตั้งค้ำ ทาสีโครงให้เสร็จ แล้วยึดระแนงอลูมิเนียมลายไม้ด้วยสกรูสแตนเลส (ห้ามเชื่อม)</li>
+    <li>ติดชุดล้อคู่สแตนเลสใต้คานล่าง ยกบานขึ้นราง ใส่ล้อประคองสแตนเลส ทดลองเข็นด้วยมือให้ลื่นตลอดระยะ 5,000 มม.</li>
+    <li>ตั้งมอเตอร์บนฐาน ยึดพุก M10 ติดเฟืองสะพานที่ผิวในคานล่าง (สูง 150–180 มม.) ให้ห่างฟันเฟืองขับ 1–2 มม. ตั้งลิมิตทั้งสองข้าง</li>
+    <li>เดินสาย 220V (L/N/PE) จากเบรกเกอร์กันดูดหน้าบ้าน ร้อยท่อฝังลึก 350 เข้าขั้วบอร์ด ต่อเซนเซอร์กันหนีบเข้าบอร์ดตรง (ตัวส่งร้อยท่อลอดทาง) ไฟเตือนเข้าขั้ว LAMP</li>
+    <li>ติดกล่องควบคุมบนเสาประคอง สูง 1,000 ต่อ ESP32 รีเลย์ หม้อแปลง ตามแผนผัง GPIO ตั้งจัมเปอร์รีเลย์ที่ H ทดสอบทั้ง 7 สถานการณ์</li>
+  </ol></div>
+  <div><h2>สมมติฐานของแบบนี้</h2><ol class="steps">
+    <li>ตีความ "รั้วกว้าง 5.5 ม." เป็นความยาวบาน ถ้าต้องการช่องรถผ่าน 5.5 ม. เต็ม บานต้องยาวราว 6.0 ม. และรางยาว 11.5 ม.</li>
+    <li>สูง 1.3 ม. วัดจากพื้นถึงขอบบนบาน (รวมล้อแล้ว)</li>
+    <li>ขนาดเหล็กเป็นขนาดที่มีขายทั่วไปในไทย ระแนงเป็นอลูมิเนียมจึงเบา น้ำหนักบานราว <b class="n" id="gk2"></b> กก. แต่ใช้ค่าเผื่อ 180 กก. (GATE_WEIGHT_KG) มอเตอร์ BSM AC 1,500 กก. จึงใช้แรงราว <b class="n" id="gk3"></b>% ของพิกัด</li>
+    <li>ขนาดตัวมอเตอร์ต่างกันตามยี่ห้อ ให้ยืนยันกับรุ่นที่ซื้อจริงก่อนเทฐาน</li>
+    <li>ควรให้ช่างดูหน้างานจริง เช่น ระดับพื้น ทางระบายน้ำ และแนวต้นไทรเดิม ก่อนสั่งวัสดุ</li>
+  </ol></div>
+</div></section>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {CSS2DRenderer,CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {mergeVertices,mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+
+const $=s=>document.querySelector(s);
+const S=0.001, fmt=n=>Math.round(n).toLocaleString('th-TH'), f1=n=>n.toLocaleString('th-TH',{minimumFractionDigits:1,maximumFractionDigits:1}), f2=n=>n.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- ขนาดหลัก (มม.) ---------- */
+const D={L:5500,H:1300,fb:140,n:14,gap:24,stroke:5000,rail:10500,vx:[1100,2200,3300,4400],wheelX:[200,5300],pinX:5320,speed:200};
+const slatY=i=>190+D.gap+i*(50+D.gap);
+const CFG=window.GATE_CFG;D.speed=CFG.GATE_SPEED;const RACK_N=Math.ceil(CFG.GATE_LEN/CFG.RACK.piece);
+
+/* ---------- หน้าตัดเหล็ก ---------- */
+const PR={
+ shs50:{n:'เหล็กกล่อง 2"×2"',d:'50×50 หนา 2.3',b:50,h:50,t:2.3,k:'tube'},
+ rhs:{n:'เหล็กกล่อง 1"×2"',d:'25×50 หนา 1.2',b:25,h:50,t:1.2,k:'tube'},
+ shs100:{n:'เหล็กกล่อง 4"×4"',d:'100×100 หนา 3.2',b:100,h:100,t:3.2,k:'tube'},
+ ang:{n:'เหล็กฉาก',d:'40×40 หนา 4',b:40,h:40,t:4,k:'angle'},
+ alc:{n:'อลูมิเนียมลายไม้ตัว C',d:'50×25 หนา 1.2',b:50,h:25,t:1.2,k:'c',lip:8}
+};
+for(const p of Object.values(PR)){if(p.k==='c'){p.kgm=(p.b+2*p.h+2*p.lip)*p.t*2.71e-3;p.per=0;continue;}const A=p.k==='tube'?p.b*p.h-(p.b-2*p.t)*(p.h-2*p.t):2*p.b*p.t-p.t*p.t;p.kgm=A*7.85e-3;p.per=p.k==='tube'?2*(p.b+p.h)/1000:4*p.b/1000;}
+const CUT=[
+ {c:'frame',p:'shs50',len:5500,q:2,l:'คานบน / คานล่าง'},
+ {c:'frame',p:'shs50',len:1060,q:2,l:'ตั้งหัว-ท้ายบาน'},
+ {c:'slat',p:'alc',len:5400,q:14,l:'ระแนงอลูมิเนียมลายไม้'},
+ {c:'vert',p:'rhs',len:1060,q:4,l:'ตั้งค้ำกลาง'},
+ {c:'post2',p:'shs50',len:290,q:2,l:'แขนล้อประคอง'},{c:'post2',p:'shs50',len:350,q:1,l:'คานขวางยึดล้อ 2 คู่'},
+ {c:'post1',p:'shs100',len:1950,q:1,l:'เสารับบาน (ฝังในฐาน 600)'},
+ {c:'post2',p:'shs100',len:1930,q:2,l:'เสาประคอง (ฝังในฐาน 600)'},
+ {c:'rail',p:'ang',len:6000,q:1,l:'ราง ท่อนที่ 1'},
+ {c:'rail',p:'ang',len:4500,q:1,l:'ราง ท่อนที่ 2 (ต่อเชื่อม)'}
+];
+const HW=[
+ {c:'rack',i:'เฟืองสะพานเหล็ก โมดูล 4 ขนาด 30×30 มม. ท่อนละ 1 ม.',q:`${Math.ceil(5500/1000)} ท่อน`,m:'ยึดผิวในคานล่าง · ตัดท่อนสุดท้ายเหลือ 0.5 ม. · ≈13.8 กก.',kg:5.5*2.5},
+ {c:'slat',i:'สกรูปลายสว่านสแตนเลส #10×1" ยึดระแนงกับโครง',q:'≈100 ตัว',m:'14 เส้น × 6 จุด + เผื่อ · ห้ามเชื่อมอลูมิเนียม'},
+ {c:'wheel',i:'ชุดล้อคู่สแตนเลส 304 ล้อร่อง V 4" แบบขายาว',q:'2 ชุด (4 ล้อ)',m:'เชื่อมหรือยึดน็อตใต้คานล่าง',kg:7.2},
+ {c:'roller',i:'ล้อประคองสแตนเลส Ø50 สูง 40 มม. + สลักเกลียว M12 พร้อมน็อต',q:'6 ชุด',m:'ประกบสองข้างคานบน'},
+ {c:'motor',i:'มอเตอร์ BSM AC 1,500 กก. (SET 2) 220V ทรงตั้งพื้น + บอร์ด + โฟโต้เซลล์มีสาย + รีโมท 3 ตัว',q:'1 ชุด',m:'฿6,077 ทั้งชุด · มีกุญแจปลดล็อกตอนไฟดับ'},
+ {c:'pinion',i:'เฟืองขับ M4 ≈18 ฟัน (มากับมอเตอร์)',q:'1',m:'วงพิตช์ Ø72 มม. · หมุน 1 รอบ บานเลื่อน ≈226 มม.'},
+ {c:'limit',i:'แม่เหล็กลิมิต พร้อมขายึด',q:'2',m:'หยุดตอนปิดสนิท / เปิดสุด',kg:.3},
+ {c:'pad',i:'พุกเหล็ก (มากับแผ่นยึดมอเตอร์)',q:'4',m:'ยึดแผ่นฐานมอเตอร์'},
+ {c:'stop',i:'ตัวหยุดปลายราง เหล็กแบน 40×10 ยาว 40',q:'2',m:'เชื่อมบนราง'},
+ {c:'catch',i:'ตัวรับปลายบาน เหล็กแบนหนา 6 + ยางกันกระแทก 10 มม.',q:'1 ชุด',m:'สูง 600–800 มม.'},
+ {c:'photocell_tx',i:'เซนเซอร์กันหนีบแบบมีสาย ตัวส่ง + ตัวรับ (มากับ SET 2)',q:'1 คู่',m:'สูง 500 มม. ห่างแนวบานเข้าในบ้าน 150'},
+ {c:'lamp',i:'ไฟกะพริบเตือนสีส้ม 220V (ไม่บังคับ)',q:'1',m:'บนหัวเสาประคองฝั่งมอเตอร์'},
+ {c:'found',i:'คอนกรีต ฐานเสา 3 จุด + คานใต้ราง + ฐานมอเตอร์ (รายละเอียดในส่วนโครงสร้าง)',q:'≈2.2 ลบ.ม.',m:'1.08 + 1.07 + 0.02'}
+];
+const kgOf=c=>CUT.filter(x=>x.c===c).reduce((s,x)=>s+PR[x.p].kgm*x.len/1000*x.q,0)+HW.filter(x=>x.c===c).reduce((s,x)=>s+(x.kg||0),0);
+const GATE=['frame','slat','vert','rack','wheel','limit'];
+const gateKg=GATE.reduce((s,c)=>s+kgOf(c),0);
+
+/* ---------- ข้อมูลชิ้นส่วน ---------- */
+const CAT={
+ frame:{g:0,n:'โครงบาน',q:'4 ชิ้น',col:0x3a4249,pr:'shs50',sp:'เหล็กกล่อง 2"×2" (50×50 หนา 2.3 มม.)',sz:'คานบน-ล่าง 5,500 ×2 · ตั้งหัว-ท้าย 1,060 ×2',pos:'ขอบล่างสูงจากพื้น 140 · ขอบบน 1,300 มม.',nt:'เชื่อมเต็มรอบทุกมุม วัดทแยงสองเส้นให้เท่ากัน ≈5,621 มม. ก่อนเชื่อมจริง'},
+ slat:{g:0,n:'ระแนงอลูมิเนียมลายไม้',q:'14 เส้น',col:0xffffff,pr:'alc',sp:'อลูมิเนียมลายไม้ตัว C 2"×1" (50×25 หนา 1.2 มม.) สีไม้พะยูงทอง',sz:'ยาว 5,400 มม. ×14 เส้น',pos:'ช่องห่าง 24 มม. เท่ากันทุกช่อง · ระยะศูนย์ 74 มม.',nt:'ยึดด้วยสกรูสแตนเลสเข้าโครงหัว-ท้ายและตั้งค้ำทุกจุด ห้ามเชื่อม หันด้านเรียบออกถนน ช่องตัว C หันเข้าบ้าน'},
+ vert:{g:0,n:'ตั้งค้ำกลาง',q:'4 เส้น',col:0x353c43,pr:'rhs',sp:'เหล็กกล่อง 1"×2" (25×50 หนา 1.2 มม.)',sz:'ยาว 1,060 มม. ×4',pos:'ที่ระยะ 1,100 / 2,200 / 3,300 / 4,400 มม. ด้านในบ้าน',nt:'เชื่อมจุดกับระแนงทุกเส้น กันระแนงแอ่นและสั่น'},
+ rack:{g:0,n:'เฟืองสะพาน',q:'5.5 ม.',col:0xa7b0b6,sp:'เฟืองสะพานเหล็ก โมดูล 4 ขนาด 12×30 มม.',sz:'6 ท่อน ×1 ม. รวมยาว 5,500 มม.',pos:'สูงจากพื้น 150–180 มม. ยึดผิวในคานล่าง ฟันหันเข้าหาเฟืองขับ',nt:'เว้นช่องฟันกับเฟืองขับ 1–2 มม. รอยต่อแต่ละท่อนใช้เศษเฟืองทาบให้ระยะฟันต่อเนื่อง'},
+ wheel:{g:0,n:'ชุดล้อคู่สแตนเลส',q:'2 ชุด',col:0xd3d8db,sp:'ล้อคู่สแตนเลส 304 ร่อง V Ø100 มม. (4") แบบขายาว',sz:'2 ชุด ศูนย์ชุดห่างปลายบาน 200 มม. ล้อห่างกัน 140 มม.',pos:'ศูนย์ล้อสูง 68 มม. ขี่บนสันราง แขนแกว่งตามระดับราง',nt:'ล้อคู่ช่วยกระจายน้ำหนัก ข้ามรอยต่อรางได้นุ่ม 4 ล้อรวมรับได้มากกว่าน้ำหนักบานหลายเท่า'},
+ limit:{g:0,n:'แม่เหล็กลิมิต',q:'2 ตัว',col:0xff5a5a,sp:'แม่เหล็กลิมิต + ขายึด',sz:'ที่ 300 และ 5,340 มม. วัดจากปลายบานด้านเสารับ',pos:'บนเฟืองสะพาน',nt:'สองตำแหน่งนี้ทำให้มอเตอร์หยุดตอนปิดสนิท และตอนเปิดสุด 5,000 มม.'},
+ rail:{g:1,n:'รางเหล็กฉาก',q:'10.5 ม.',col:0x7c868c,pr:'ang',sp:'เหล็กฉาก 40×40 หนา 4 มม. วางคว่ำเป็นสันราง',sz:'ยาว 10,500 มม. (6,000 + 4,500 ต่อเชื่อม)',pos:'สันรางสูง 28 มม. ยึดหนวดกุ้ง DB12 ทุก 450 บนคานคอนกรีต 250×400',nt:'ตั้งระดับด้วยกล้องหรือสายยางให้ได้ระนาบเดียวตลอดแนว'},
+ stop:{g:1,n:'ตัวหยุดปลายราง',q:'2 ตัว',col:0xc8a03c,sp:'เหล็กแบน 40×10 ยาว 40 มม.',sz:'ที่ 30–70 และ 10,430–10,470 มม.',pos:'เชื่อมบนสันราง',nt:'กันบานหลุดรางถ้าลิมิตเสีย ล้อจะชนตัวนี้ก่อน'},
+ post1:{g:1,n:'เสารับบาน',q:'1 ต้น',col:0x2c3237,pr:'shs100',sp:'เหล็กกล่อง 4"×4" (100×100 หนา 3.2 มม.)',sz:'ยาว 1,950 (โผล่ 1,350 ฝังในฐานคอนกรีต 600)',pos:'ผิวเสาห่างปลายบาน 10 มม. (ยางกันกระแทก)',nt:'ปิดหัวเสาด้วยเพลท 110×110 กันน้ำเข้า'},
+ catch:{g:1,n:'ตัวรับปลายบาน',q:'1 ชุด',col:0x1e2226,sp:'เหล็กแบนหนา 6 มม. ทำร่องรับ + ยาง 10 มม.',sz:'ร่องกว้าง 60 ลึก 70 สูง 160 มม.',pos:'สูงจากพื้น 600–800 มม.',nt:'ปลายบานสอดเข้าร่อง กันบานโยกตอนปิดสนิท'},
+ post2:{g:1,n:'เสาประคอง + แขน',q:'2 ชุด',col:0x2c3237,pr:'shs100',sp:'เสา 4"×4" หนา 3.2 + แขน 2"×2" หนา 2.3',sz:'เสายาว 1,930 (โผล่ 1,330 ฝังในฐาน 600) · แขนบนเสาหลักกว้าง 350 รับล้อ 2 คู่',pos:'เสาหลักติดมอเตอร์ + เสาปลายรางที่ 10,300 · อยู่ด้านในบ้าน ห่างฟันเฟืองสะพาน 30 มม.',nt:'ผิวเสาด้านช่องทางคือขอบช่องรถผ่าน 5,000 มม.'},
+ roller:{g:1,n:'ล้อประคองสแตนเลส',q:'6 ล้อ',col:0xd0d5d8,sp:'ล้อสแตนเลส Ø50 มม. สูง 40 มม. + สลัก M12 (ลูกปืนในตัว)',sz:'ประกบสองข้างคานบน ห่างผิวบาน 3 มม.',pos:'เสาประคองหลัก 4 ล้อ (2 คู่ ห่างกัน 280 มม. ที่ 4,990 และ 5,270) + เสาปลายราง 2 ล้อ (10,350) สูง 1,258–1,298',nt:'2 คู่บนเสาหลักช่วยให้บานตั้งตรงไม่บิดตอนเร่ง/เบรก คู่ปลายรางประคองบานตอนเปิดสุด ล้อไม่รับน้ำหนักบาน'},
+ found:{g:1,n:'ฐานรากคอนกรีต',q:'≈2.2 ลบ.ม.',col:0x8b9090,sp:'คอนกรีต 210 กก./ตร.ซม. (ทรงกระบอก) เหล็ก DB12 + ปลอก RB6',sz:'ฐานเสา 600×600 ลึก 1,000 ×3 · คานใต้ราง 250×400 ยาว 10.7 ม. · หุ้มเหล็ก 75 มม. (ACI 318)',pos:'ใต้พื้น (มองเห็นแบบโปร่ง)',nt:'ฐานใต้รางกันรางทรุดเป็นแอ่ง ซึ่งทำให้มอเตอร์ทำงานหนัก'},
+ motor:{g:2,n:'มอเตอร์ประตูเลื่อน',q:'1 ชุด',col:0x858b90,sp:'220V ทรงตั้งพื้น เฟืองขับอยู่ช่วงล่าง พิกัดบาน 600 กก. ≈12 ม./นาที',sz:'ตัวเครื่อง ≈290×240×410 มม. (ต่างกันตามยี่ห้อ)',pos:'ศูนย์เฟืองขับที่ 5,320 มม. วัดจากเสารับ',nt:'เปิดสุด 5,000 มม. ใช้เวลาราว 25 วินาที · ปลดล็อกด้วยกุญแจแล้วเข็นมือได้ตอนไฟดับ'},
+ pinion:{g:2,n:'เฟืองขับ',q:'1',col:0xb9c1c6,sp:'โมดูล 4 ฟัน 16 วงพิตช์ Ø64 มม.',sz:'หนา 26 มม.',pos:'ศูนย์สูง 165 มม. ตรงกึ่งกลางเฟืองสะพาน ใต้ฝาครอบ',nt:'หมุน 1 รอบ บานเลื่อน 201 มม.'},
+ pad:{g:2,n:'ฐานมอเตอร์ + พุก',q:'1 ชุด',col:0x9a9e9e,sp:'คอนกรีต 380×295 มม. + พุก M10 ×4',sz:'สูงพ้นพื้น 60 ฝังลึก 200 มม.',pos:'ด้านในบ้าน ถัดจากเสาประคอง',nt:'เทให้ผิวบนได้ระดับ ระยะพุกเจาะตามแผ่นฐานของมอเตอร์รุ่นที่ซื้อ'},
+ lamp:{g:2,n:'ไฟกะพริบเตือน',q:'1',col:0xffa21a,sp:'220V สีอำพัน',sz:'Ø90 สูง 110 มม.',pos:'บนหัวเสารับบาน',nt:'กะพริบตลอดเวลาที่บานเคลื่อนที่'}
+};
+const GRP=['บานประตู','รางและเสา','ระบบขับเคลื่อน','อุปกรณ์ไฟฟ้า/ควบคุม','รถและ BLE'];
+/* ---------- อุปกรณ์จริงจาก config.js (§1–2) ---------- */
+const ITEM={};CFG.ITEMS.forEach(it=>{if(it.q==='auto')it.q=RACK_N;ITEM[it.id]=it;});
+const KEY=id=>id==='limit_mag'?'limit':id;
+const STN={buy:'ต้องซื้อ',opt:'ไม่บังคับ',set:'อยู่ในชุดแล้ว',own:'มีอยู่แล้ว',none:'—'};
+const ECOL={motor_plate:0x3a3f43,board:0x1f7a3a,photocell_tx:0x23272b,photocell_rx:0x23272b,ctrl_box:0xc9ccce,esp32:0x1b2733,antenna:0x15181a,relay:0x2160c4,psu:0xe6e3dc,fuse:0x2a2a2a,terminal:0x8a9096,pos_closed:0xf2f2f2,pos_open:0xf2f2f2,conduit:0xe6c43a,cable_vct:0x9aa3a8,wall_sw:0xf4f4f2,rxb6:0x1f7a3a,remote:0x2b2f33,cable_pwr:0x30353a,conduit_pwr:0xe6c43a,rcbo:0xe9e9e6,vios:0xe9e7e2,dmax:0x3b4147,moto:0x2a6db5,beacon_C3:0x0d1a24,usb_cable:0x22c55e,ble_open:0x5ddcff,ble_lost:0xffb23e};
+for(const it of CFG.ITEMS){const k=KEY(it.id);
+ if(CAT[k]){CAT[k].it=it;continue;}
+ const g=it.g==='veh'?4:3;
+ CAT[k]={g,n:it.n,q:`${it.q} ${it.u}`,col:ECOL[k]??0x8899aa,sp:it.prod,sz:it.size,pos:it.pos,nt:it.fn,it,fromCfg:true,
+  xsolid:(g===3&&!['ctrl_box','conduit','conduit_pwr','cable_pwr','rcbo'].includes(k))||k==='beacon_C3'||k==='usb_cable'};}
+/* §0 ค่าที่แก้ตามแผนจริง */
+const GW=CFG.GATE_WEIGHT_KG,PCT=Math.round(GW/CFG.MOTOR_RATED_KG*100);
+Object.assign(CAT.motor,{q:'1 ชุด (SET 2)',sp:'BSM AC 1,500 กก. (SET 2) 220V ทรงตั้งพื้น ฝาเทา ฐานดำ มีรูกุญแจปลดล็อก ≈12 ม./นาที',sz:`≈${CFG.MOTOR.w} × ${CFG.MOTOR.d} × ${CFG.MOTOR.h} มม. (แก้ได้ใน config.js)`,
+ pos:'ด้านในบ้าน ชิดเสาประคอง ศูนย์เฟืองขับที่ 5,320 มม. วัดจากเสารับ',nt:`บานใช้คิด ${GW} กก. = ${PCT}% ของพิกัด 1,500 กก. · เปิดสุด 5,000 มม. ≈25 วินาที · ไฟดับใช้กุญแจปลดล็อกแล้วเข็นมือ`});
+Object.assign(CAT.pinion,{sp:`โมดูล ${CFG.PINION.module} ≈${CFG.PINION.z} ฟัน วงพิตช์ Ø${CFG.PINION.dia} มม.`,sz:`หนา ${CFG.PINION.thick} มม.`,pos:'ศูนย์สูง 165 มม. ขบฟันเฟืองสะพาน ใต้แนวคานบาน',nt:`หมุน 1 รอบ บานเลื่อน ≈${Math.round(Math.PI*CFG.PINION.dia)} มม.`});
+Object.assign(CAT.rack,{q:`${RACK_N} ท่อน`,sp:`เฟืองสะพาน M${CFG.RACK.module} ท่อนละ ${fmt(CFG.RACK.piece)} มม. (${CFG.RACK.w}×${CFG.RACK.h})`,sz:`${RACK_N} ท่อน = ปัดขึ้น(${fmt(CFG.GATE_LEN)} ÷ ${fmt(CFG.RACK.piece)}) · รอยต่อ ${RACK_N-1} จุด (เส้นเข้มบนโมเดล)`});
+Object.assign(CAT.lamp,{sp:'AC220V สีส้ม',sz:`Ø${CFG.LAMP.dia} สูง ${CFG.LAMP.h} มม.`,pos:'บนแผ่นหัวเสาประคองฝั่งมอเตอร์'});
+
+
+/* ---------- three.js ---------- */
+const box=$('#cvbox'), cv=$('#cv');
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setClearColor(0x000000,0);
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.localClippingEnabled=true;
+cv.appendChild(R.domElement);
+const L2=new CSS2DRenderer();L2.domElement.className='lbl-layer';cv.appendChild(L2.domElement);
+const scene=new THREE.Scene();scene.scale.x=-1;scene.updateMatrixWorld(true);const _cmv=new THREE.Vector3();
+scene.fog=new THREE.Fog(0x0a161d,24,55);
+const pm=new THREE.PMREMGenerator(R);const envRoom=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environment=envRoom;
+const cam=new THREE.PerspectiveCamera(34,1,.03,1200);
+const ctl=new OrbitControls(cam,cv);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.minPolarAngle=.02;ctl.maxPolarAngle=Math.PI-.02;ctl.minDistance=.25;ctl.zoomToCursor=true;ctl.rotateSpeed=.7;ctl.zoomSpeed=1;ctl.panSpeed=1;ctl.maxDistance=95;ctl.autoRotateSpeed=.6;
+
+const hemi=new THREE.HemisphereLight(0xbfe6ff,0x1a1410,.55);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff1dc,2.2);sun.position.set(12,11,9);sun.target.position.set(5,0,0);
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-9,right:9,top:7,bottom:-7,near:1,far:40});sun.shadow.bias=-.0004;sun.shadow.normalBias=.01;
+scene.add(sun,sun.target);
+const rim=new THREE.DirectionalLight(0x7fd8ff,.6);rim.position.set(-6,4,-8);scene.add(rim);
+
+/* พื้น + กริด */
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(60,30),new THREE.MeshStandardMaterial({color:0x22303a,roughness:.95,metalness:0,transparent:true,opacity:.86,depthWrite:false}));
+ground.rotation.x=-Math.PI/2;ground.position.set(5,0,0);ground.receiveShadow=true;scene.add(ground);
+const shadowCatcher=new THREE.Mesh(new THREE.PlaneGeometry(60,30),new THREE.ShadowMaterial({opacity:.45}));
+shadowCatcher.rotation.x=-Math.PI/2;shadowCatcher.position.set(5,.0005,0);shadowCatcher.receiveShadow=true;scene.add(shadowCatcher);
+const g1=new THREE.GridHelper(40,80,0x2a6f86,0x13323e);g1.position.set(5,.001,0);g1.material.transparent=true;g1.material.opacity=.5;scene.add(g1);
+const g2=new THREE.GridHelper(40,8,0x5ddcff,0x5ddcff);g2.position.set(5,.002,0);g2.material.transparent=true;g2.material.opacity=.32;scene.add(g2);
+
+/* วัสดุ */
+const lineM=new THREE.LineBasicMaterial({color:0x5ddcff,transparent:true,opacity:.55});
+const lineSel=new THREE.LineBasicMaterial({color:0xffb23e});
+const ghostM=new THREE.MeshBasicMaterial({color:0x5ddcff,transparent:true,opacity:.05,depthWrite:false});
+const heat=t=>{const st=[[0,0x1b0a5e],[.2,0x6a1b9a],[.4,0xd81b60],[.6,0xff6d00],[.8,0xffd600],[1,0xfffde7]];for(let i=1;i<st.length;i++)if(t<=st[i][0]){const a=st[i-1],b=st[i],k=(t-a[0])/(b[0]-a[0]);return new THREE.Color(a[1]).lerp(new THREE.Color(b[1]),k);}return new THREE.Color(0xfffde7);};
+function woodTex(b,d,l){const c=document.createElement('canvas');c.width=2048;c.height=128;const x=c.getContext('2d');x.fillStyle=b;x.fillRect(0,0,2048,128);
+ let sd=11;const r=()=>(sd=(sd*16807)%2147483647)/2147483647;
+ for(let i=0;i<14;i++){const g=x.createLinearGradient(0,r()*128,0,r()*128);g.addColorStop(0,l+'00');g.addColorStop(.5,l+'55');g.addColorStop(1,l+'00');x.fillStyle=g;x.fillRect(r()*2048,0,200+r()*500,128);}
+ for(let i=0;i<120;i++){const dark=i%3!==0;x.strokeStyle=(dark?d:l)+(dark?['44','66','88'][i%3]:'55');x.lineWidth=.5+r()*(dark?2.2:1.2);x.beginPath();let y=r()*128,ph=r()*6;x.moveTo(0,y);for(let X=0;X<=2048;X+=16){y+=Math.sin(X*.004+ph)*.35+(r()-.5)*.5;x.lineTo(X,y);}x.stroke();}
+ for(let k=0;k<5;k++){const cx=200+r()*1650,cy=20+r()*88;for(let j=1;j<9;j++){x.strokeStyle=d+'55';x.lineWidth=1;x.beginPath();x.ellipse(cx,cy,j*14+r()*6,j*3.2,0,0,Math.PI*2);x.stroke();}}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,1);t.anisotropy=8;return t;}
+const WOODS={py:['#a5602c','#5e2f12','#d08a45'],mp:['#d4c3a4','#a08d6c','#ece0c8'],ok:['#c9a08f','#94695b','#e4c3b4'],st:['#86592b','#4a2d12','#a87a42'],jj:['#c58a26','#83520e','#e8ae4c'],rd:['#8f4a25','#4f2410','#b0643a']};
+const WOODT={};const wood=k=>WOODT[k]||(WOODT[k]=woodTex(...WOODS[k]));
+const WOOD=wood('py');
+const kgPiece={};for(const k in CAT){const pcs=parseFloat(CAT[k].q)||1;kgPiece[k]=kgOf(k)/(/ม\.|ลบ/.test(CAT[k].q)?1:pcs);}
+kgPiece.motor=11;kgPiece.pinion=.6;kgPiece.roller=.3;kgPiece.sensor=.15;kgPiece.lamp=.3;kgPiece.catch=1.6;kgPiece.stop=.13;kgPiece.pad=60;kgPiece.found=1300;
+for(const k in CAT){const c=CAT[k];
+ const o={color:c.col,metalness:.6,roughness:.42};
+ if(['motor','sensor'].includes(k))Object.assign(o,{metalness:.02,roughness:.48});
+ if(k==='roller')Object.assign(o,{metalness:1,roughness:.2});
+ if(k==='slat')Object.assign(o,{metalness:.12,roughness:.5});
+ if(['found','pad'].includes(k))Object.assign(o,{metalness:0,roughness:.9});
+ if(k==='rack'||k==='pinion'||k==='rail')Object.assign(o,{metalness:.9,roughness:.3});if(k==='wheel')Object.assign(o,{metalness:1,roughness:.18});
+ if(k==='lamp')Object.assign(o,{emissive:0xff8a00,emissiveIntensity:.2,metalness:0,roughness:.3,transparent:true,opacity:.92});
+ if(k==='found')Object.assign(o,{transparent:true,opacity:.28,depthWrite:false});
+ if(c.g>=3)Object.assign(o,{metalness:.05,roughness:.55});
+ if(['antenna','ctrl_box','wall_sw','remote','pos_closed','pos_open','psu','rcbo'].includes(k))Object.assign(o,{metalness:0,roughness:.45});
+ if(k==='conduit'||k==='conduit_pwr')Object.assign(o,{transparent:true,opacity:.55,depthWrite:false,roughness:.4});
+ if(k==='usb_cable')Object.assign(o,{roughness:.4});
+ c.mat=new THREE.MeshStandardMaterial(o);c.baseEm=o.emissiveIntensity||0;
+ const t=Math.min(1,Math.log10(1+kgPiece[k])/Math.log10(16));
+ c.heat=t;c.hMat=new THREE.MeshLambertMaterial({color:heat(t).multiplyScalar(.35),emissive:heat(t),emissiveIntensity:.75,transparent:k==='found',opacity:k==='found'?.3:1});
+ c.xMat=new THREE.MeshBasicMaterial({color:0x5ddcff,transparent:true,opacity:.07,depthWrite:false});
+ c.meshes=[];
+}
+CAT.slat.mat.map=WOOD;CAT.slat.mat.needsUpdate=true;
+const motorDark=new THREE.MeshStandardMaterial({color:0x2d3236,metalness:.3,roughness:.6});
+
+/* กลุ่ม */
+const gateG=new THREE.Group();scene.add(gateG);
+const meshes=[];
+function reg(m,cat,parent,ex=[0,0,0],opt={}){
+ m.userData.cat=cat;m.userData.base=m.position.clone();m.userData.ex=new THREE.Vector3(...ex).multiplyScalar(S);
+ m.castShadow=cat!=='found';m.receiveShadow=true;
+ if(opt.mat)m.userData.own=opt.mat;
+ m.material=opt.mat||CAT[cat].mat;
+ const eg=opt.edgeGeo||m.geometry;const ln=new THREE.LineSegments(new THREE.EdgesGeometry(eg,opt.th||30),lineM);ln.visible=false;ln.raycast=()=>{};m.add(ln);m.userData.ln=ln;
+ parent.add(m);meshes.push(m);CAT[cat].meshes.push(m);return m;}
+function bx(cat,[x0,x1],[y0,y1],[z0,z1],parent=gateG,ex,opt={}){
+ const w=(x1-x0)*S,h=(y1-y0)*S,d=(z1-z0)*S;
+ const r=opt.r??Math.min(2,(x1-x0)/4,(y1-y0)/4,(z1-z0)/4);
+ const geo=r>.3?new RoundedBoxGeometry(w,h,d,2,r*S):new THREE.BoxGeometry(w,h,d);
+ const m=new THREE.Mesh(geo);m.position.set((x0+x1)/2*S,(y0+y1)/2*S,(z0+z1)/2*S);
+ return reg(m,cat,parent,ex,{...opt,edgeGeo:new THREE.BoxGeometry(w,h,d)});}
+function cyl(cat,r,h,pos,parent,ex,opt={}){const g=new THREE.CylinderGeometry(r*S,(opt.r2??r)*S,h*S,opt.seg||32);if(opt.ax==='z')g.rotateX(Math.PI/2);if(opt.ax==='x')g.rotateZ(Math.PI/2);
+ const m=new THREE.Mesh(g);m.position.set(pos[0]*S,pos[1]*S,pos[2]*S);return reg(m,cat,parent,ex,{...opt,th:40});}
+
+/* ===== บานประตู (พิกัดเฉพาะบาน = พิกัดจริงตอนปิด) ===== */
+bx('frame',[0,5500],[1250,1300],[-25,25],gateG,[0,380,0]);
+bx('frame',[0,5500],[140,190],[-25,25],gateG,[0,-200,0]);
+bx('frame',[0,50],[190,1250],[-25,25],gateG,[-480,0,0]);
+bx('frame',[5450,5500],[190,1250],[-25,25],gateG,[480,0,0]);
+function cSlat(y){const L=5400*S,t=1.2,B=(x0,x1,y0,y1,z0,z1)=>{const g=new THREE.BoxGeometry(L,(y1-y0)*S,(z1-z0)*S);g.translate(0,(y0+y1)/2*S,(z0+z1)/2*S);return g;};
+ const g=mergeGeometries([B(0,0,y,y+50,25-t,25),B(0,0,y+50-t,y+50,0,25-t),B(0,0,y,y+t,0,25-t),B(0,0,y+50-8,y+50,0,t),B(0,0,y,y+8,0,t)]);
+ const m=new THREE.Mesh(g);m.position.x=2750*S;return m;}
+for(let i=0;i<D.n;i++){const y=slatY(i);const m=cSlat(y);const b=new THREE.Mesh(new THREE.BoxGeometry(5400*S,50*S,25*S));reg(m,'slat',gateG,[0,(i-6.5)*30-40,620],{edgeGeo:b.geometry.translate(0,(y+25)*S,12.5*S)}).userData.idx=i;}
+D.vx.forEach(x=>bx('vert',[x-25,x+25],[190,1250],[-25,0],gateG,[0,180,-520]));
+{ /* เฟืองสะพาน: รูปร่างจริง ฟันโมดูล 4 ระยะพิตช์ 12.566 */
+ const p=Math.PI*4,N=Math.floor(5500/p),sh=new THREE.Shape();
+ sh.moveTo(0,25*S);sh.lineTo(5500*S,25*S);sh.lineTo(5500*S,46*S);
+ for(let k=N-1;k>=0;k--){const x=k*p;sh.lineTo((x+p*.72)*S,46*S);sh.lineTo((x+p*.52)*S,55*S);sh.lineTo((x+p*.2)*S,55*S);sh.lineTo(x*S,46*S);}
+ sh.lineTo(0,46*S);
+ const g=new THREE.ExtrudeGeometry(sh,{depth:30*S,bevelEnabled:false});g.rotateX(-Math.PI/2);
+ const m=new THREE.Mesh(g);m.position.set(0,150*S,0);reg(m,'rack',gateG,[0,-260,-1300],{th:60});
+ const jM=new THREE.MeshStandardMaterial({color:0x1b1f22,roughness:.6});for(let j=1;j<RACK_N;j++){bx('rack',[j*CFG.RACK.piece-1.5,j*CFG.RACK.piece+1.5],[148,182],[-57,-24],gateG,[0,-260,-1300],{r:0,mat:jM});}
+}
+[300,5340].forEach(x=>bx('limit',[x-20,x+20],[180,206],[-41,-27],gateG,[0,-120,-1480]));
+D.wheelX.forEach(wx=>{const E=[0,-440,0];
+ const pts=[[12,-15],[50,-15],[50,-7],[40,0],[50,7],[50,15],[12,15]].map(([r,h])=>new THREE.Vector2(r*S,h*S));
+ [-70,70].forEach(dx=>{const g=new THREE.LatheGeometry(pts,48);g.rotateX(Math.PI/2);const w=new THREE.Mesh(g);w.position.set((wx+dx)*S,68*S,0);reg(w,'wheel',gateG,E);w.userData.spin=true;
+  cyl('wheel',9,58,[wx+dx,68,0],gateG,E,{ax:'z'});cyl('wheel',14,4,[wx+dx,68,23],gateG,E,{ax:'z',seg:6});cyl('wheel',14,4,[wx+dx,68,-23],gateG,E,{ax:'z',seg:6});});
+ [-1,1].forEach(sg=>{const sh=new THREE.Shape();sh.absarc(-70*S,0,26*S,Math.PI/2,Math.PI*1.5,false);sh.lineTo(70*S,-26*S);sh.absarc(70*S,0,26*S,-Math.PI/2,Math.PI/2,false);sh.lineTo(26*S,26*S);sh.lineTo(20*S,66*S);sh.lineTo(-20*S,66*S);sh.lineTo(-26*S,26*S);sh.lineTo(-70*S,26*S);
+  const g=new THREE.ExtrudeGeometry(sh,{depth:4*S,bevelEnabled:true,bevelThickness:.6*S,bevelSize:.8*S,bevelSegments:2});const m=new THREE.Mesh(g);m.position.set(wx*S,68*S,(sg>0?17:-21)*S);reg(m,'wheel',gateG,E,{th:50});});
+ cyl('wheel',8,52,[wx,112,0],gateG,E,{ax:'z'});
+ bx('wheel',[wx-24,wx+24],[112,134],[-12,12],gateG,E,{r:2});
+ bx('wheel',[wx-60,wx+60],[134,140],[-26,26],gateG,E,{r:1});
+});
+
+/* ===== ราง เสา และฐาน (อยู่กับที่) ===== */
+const fix=scene;
+[-45,45].forEach(a=>{const g=new THREE.BoxGeometry(D.rail*S,4*S,40*S);const m=new THREE.Mesh(g);m.rotation.x=(a<0?135:45)*Math.PI/180;
+ const d=new THREE.Vector3(0,-Math.SQRT1_2,a<0?-Math.SQRT1_2:Math.SQRT1_2);m.position.set(D.rail/2*S,0,0).add(new THREE.Vector3(0,28*S,0)).addScaledVector(d,20*S).add(new THREE.Vector3(0,-2*S,0));reg(m,'rail',fix,[0,-200,1500]);});
+bx('stop',[30,70],[22,62],[-20,20],fix,[0,-200,1500]);bx('stop',[10430,10470],[22,62],[-20,20],fix,[0,-200,1500]);
+bx('post1',[-110,-10],[0,1350],[-50,50],fix,[-900,0,0]);bx('post1',[-115,-5],[1350,1356],[-55,55],fix,[-900,0,0],{r:0});
+bx('catch',[-10,70],[620,780],[30,36],fix,[-450,0,0]);bx('catch',[-10,70],[620,780],[-36,-30],fix,[-450,0,0]);bx('catch',[-10,0],[600,800],[-30,30],fix,[-450,0,0]);
+cyl('lamp',CFG.LAMP.dia/2-6,CFG.LAMP.h,[5130,1355+CFG.LAMP.h/2,-150],fix,[1000,700,-700],{r2:CFG.LAMP.dia/2});cyl('post1',48,8,[-60,1360,0],fix,[-900,0,0]);
+bx('post2',[5000,5100],[0,1330],[-200,-100],fix,[1000,0,-700]);bx('post2',[5080,5180],[1330,1355],[-200,-60],fix,[1000,0,-700]);bx('post2',[4955,5305],[1330,1355],[-85,90],fix,[1000,0,-700]);bx('post2',[4955,5305],[1312,1330],[-85,-75],fix,[1000,0,-700]);bx('post2',[4955,5305],[1312,1330],[80,90],fix,[1000,0,-700]);bx('post2',[10300,10400],[0,1330],[-200,-100],fix,[1000,0,-700]);bx('post2',[10300,10400],[1330,1355],[-200,90],fix,[1000,0,-700]);bx('post2',[10300,10400],[1312,1330],[80,90],fix,[1000,0,-700]);
+[4990,5270,10350].forEach(X=>[-53,53].forEach(z=>{const m=cyl('roller',25,40,[X,1278,z],fix,[1000,480,-700]);m.userData.roll=z;cyl('roller',6,40,[X,1316,z],fix,[1000,480,-700]);cyl('roller',11,9,[X,1302,z],fix,[1000,480,-700],{seg:6});cyl('roller',11,9,[X,1326,z],fix,[1000,480,-700],{seg:6});}));
+/* เซนเซอร์ */
+const PC=CFG.PHOTOCELL,pcy0=PC.y-PC.h/2,pcy1=PC.y+PC.h/2,pcz=-PC.inset;
+bx('photocell_tx',[-75,-45],[PC.y-10,PC.y+10],[pcz+PC.d/2,-50],fix,[-900,0,-350]);
+bx('photocell_tx',[-40-PC.w,-40],[pcy0,pcy1],[pcz-PC.d/2,pcz+PC.d/2],fix,[-900,0,-350],{r:4});
+bx('photocell_rx',[4960,4960+PC.w],[pcy0,pcy1],[pcz-PC.d/2,pcz+PC.d/2],fix,[1000,0,-700],{r:4});
+const lens=new THREE.MeshStandardMaterial({color:0x330000,emissive:0xff2030,emissiveIntensity:1.2});
+cyl('photocell_tx',9,4,[-38,PC.y,pcz],fix,[-900,0,-350],{ax:'x',mat:lens});cyl('photocell_rx',9,4,[4958,PC.y,pcz],fix,[1000,0,-700],{ax:'x',mat:lens});
+const beam=new THREE.Mesh(new THREE.CylinderGeometry(3*S,3*S,4994*S,8).rotateZ(Math.PI/2),new THREE.MeshBasicMaterial({color:0xff3344,transparent:true,opacity:.55,depthWrite:false}));
+beam.position.set(2461*S,PC.y*S,pcz*S);beam.visible=false;scene.add(beam);
+/* มอเตอร์ */
+bx('pad',[5130,5510],[0,60],[-340,-45],fix,[1900,-260,-1200]);
+/* มอเตอร์ BSM AC 1,500 กก.: ฐานดำ ฝาเทา ขนาดจาก config.js */
+{const E=[1900,0,-1200],metalK=new THREE.MeshStandardMaterial({color:0xc4c9cc,metalness:1,roughness:.25}),MW_=CFG.MOTOR.w,MD=CFG.MOTOR.d,MH=CFG.MOTOR.h,x0=D.pinX-MW_/2,x1=D.pinX+MW_/2,zf=-62,zb=zf-MD,top=65+MH;
+ bx('motor',[x0,x1],[65,150],[zb,zf],fix,E,{mat:motorDark,r:8});
+ cyl('motor',30,6,[D.pinX,147,-87],fix,E,{mat:motorDark});
+ bx('motor',[x0,x1],[150,192],[zb,-135],fix,E,{r:6});
+ bx('motor',[x0,x1],[190,top],[zb,zf],fix,E,{r:24});
+ bx('motor',[D.pinX-70,D.pinX+70],[92,134],[zb-6,zb+2],fix,E,{mat:motorDark,r:4});
+ cyl('motor',7,5,[D.pinX+50,113,zb-7],fix,E,{ax:'z',mat:metalK});
+ bx('motor',[D.pinX-80,D.pinX+80],[top-60,top-22],[zb-3,zb+2],fix,E,{mat:motorDark,r:3});
+ for(let i=0;i<5;i++)bx('motor',[x0+30,x0+80],[215+i*14,221+i*14],[zb-2,zb+2],fix,E,{mat:motorDark,r:1});}
+let pinion;{const PN=CFG.PINION,sh=new THREE.Shape(),Z=PN.z,rp=PN.dia/2,rt=rp+PN.module,rr=rp-1.25*PN.module;for(let i=0;i<Z;i++){const a=i/Z*Math.PI*2,da=Math.PI*2/Z;
+ const P=(r,t)=>[Math.cos(t)*r*S,Math.sin(t)*r*S];const pts=[P(rr,a),P(rt,a+da*.2),P(rt,a+da*.4),P(rr,a+da*.6),P(rr,a+da)];
+ pts.forEach(([x,y],j)=>i===0&&j===0?sh.moveTo(x,y):sh.lineTo(x,y));}
+ const hole=new THREE.Path();hole.absarc(0,0,8*S,0,Math.PI*2,true);sh.holes.push(hole);
+ const g=new THREE.ExtrudeGeometry(sh,{depth:PN.thick*S,bevelEnabled:false});g.rotateX(-Math.PI/2);
+ pinion=new THREE.Mesh(g);pinion.position.set(D.pinX*S,150*S,-87*S);reg(pinion,'pinion',fix,[1900,380,-1200],{th:40});}
+/* ฐานราก (ใต้ดิน) */
+bx('found',[-360,240],[-1000,0],[-300,300],fix,[0,-700,0],{r:0});
+bx('found',[4750,5350],[-1000,0],[-450,150],fix,[0,-700,0],{r:0});bx('found',[10050,10650],[-1000,0],[-450,150],fix,[0,-700,0],{r:0});
+bx('found',[-100,10600],[-400,0],[-125,125],fix,[0,-700,0],{r:0});
+bx('found',[5130,5510],[-200,0],[-340,-45],fix,[1900,-700,-1200],{r:0});
+/* บริบท: แนวกำแพงเดิม (ไม่ใช่ชิ้นงาน) */
+const ctxW=[];const ctxM=new THREE.MeshBasicMaterial({color:0x5ddcff,transparent:true,opacity:.035,depthWrite:false});
+const ctxL=new THREE.LineBasicMaterial({color:0x5ddcff,transparent:true,opacity:.22});
+[[[5150,10800],[0,1600],[150,850]],[[-3200,-150],[0,1600],[150,850]]].forEach(([[x0,x1],[y0,y1],[z0,z1]])=>{const g=new THREE.BoxGeometry((x1-x0)*S,(y1-y0)*S,(z1-z0)*S);const m=new THREE.Mesh(g,ctxM);m.position.set((x0+x1)/2*S,(y0+y1)/2*S,(z0+z1)/2*S);m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g),ctxL));scene.add(m);ctxW.push(m);});
+/* ---------- ฉากเรนเดอร์สมจริง (บ้าน ถนน กำแพง ต้นไม้ รถ) ---------- */
+const world=new THREE.Group();world.visible=false;scene.add(world);
+const ANI=Math.min(8,R.capabilities.getMaxAnisotropy());
+function ctex(w,h,draw,rep){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');draw(x,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=ANI;if(rep)t.repeat.set(...rep);return t;}
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+function speck(x,w,h,base,n,cols,sz=1.6){x.fillStyle=base;x.fillRect(0,0,w,h);for(let i=0;i<n;i++){x.fillStyle=cols[i%cols.length];x.globalAlpha=.15+rnd()*.35;const r=rnd()*sz+.4;x.fillRect(rnd()*w,rnd()*h,r,r);}x.globalAlpha=1;}
+function blotch(x,w,h,col,n,r0,r1,a){for(let i=0;i<n;i++){const X=rnd()*w,Y=rnd()*h,r=r0+rnd()*(r1-r0);const g=x.createRadialGradient(X,Y,0,X,Y,r);g.addColorStop(0,col.replace('A',a));g.addColorStop(1,col.replace('A',0));x.fillStyle=g;x.fillRect(X-r,Y-r,2*r,2*r);}}
+const T={
+ grass:ctex(512,512,(x,w,h)=>{speck(x,w,h,'#5b7a35',26000,['#3f5d22','#7d9a47','#4e6e2b','#8fae55','#36521c'],2.2);blotch(x,w,h,'rgba(40,60,20,A)',30,30,90,.25);blotch(x,w,h,'rgba(140,150,70,A)',20,30,80,.18);}),
+ conc:ctex(512,512,(x,w,h)=>{speck(x,w,h,'#a8a399',30000,['#9d988f','#cbc6bc','#8f8a82','#d6d2c9'],1.4);blotch(x,w,h,'rgba(110,104,95,A)',22,30,110,.14);blotch(x,w,h,'rgba(230,226,218,A)',16,30,100,.14);x.strokeStyle='rgba(70,66,60,.55)';x.lineWidth=2;x.strokeRect(1,1,w-2,h-2);}),
+ asph:ctex(512,512,(x,w,h)=>{speck(x,w,h,'#3c3e41',36000,['#2b2c2e','#55575a','#4a4b4d','#6a6b6c'],1.6);blotch(x,w,h,'rgba(25,25,27,A)',20,40,120,.3);}),
+ plas:ctex(512,512,(x,w,h)=>{speck(x,w,h,'#e6e0d4',14000,['#d8d1c3','#f1ece2','#cfc7b8'],1.2);blotch(x,w,h,'rgba(185,176,160,A)',14,40,140,.12);}),
+ roof:ctex(256,256,(x,w,h)=>{x.fillStyle='#4b4f55';x.fillRect(0,0,w,h);for(let y=0;y<h;y+=32){x.fillStyle='rgba(0,0,0,.35)';x.fillRect(0,y+27,w,5);for(let X=(y/32%2)*20;X<w;X+=40){x.fillStyle='rgba(0,0,0,.18)';x.fillRect(X,y,2,27);}}speck(x,w,h,'rgba(0,0,0,0)',3000,['#5d6269','#3c3f44'],1.5);}),
+ brick:ctex(256,256,(x,w,h)=>{x.fillStyle='#9a9083';x.fillRect(0,0,w,h);for(let y=0;y<h;y+=32)for(let X=((y/32)%2)*32-32;X<w;X+=64){x.fillStyle=['#b4aa9b','#a99f90','#bfb6a7'][Math.floor(rnd()*3)];x.fillRect(X+2,y+2,60,28);}})
+};
+const MW=(p)=>new THREE.MeshStandardMaterial(Object.assign({roughness:.92,metalness:0},p));
+function tr(t,rx,ry){const c=t.clone();c.needsUpdate=true;c.repeat.set(rx,ry);return c;}
+function slab(x0,x1,z0,z1,y,mat){const g=new THREE.PlaneGeometry(x1-x0,z1-z0);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,mat);m.position.set((x0+x1)/2,y,(z0+z1)/2);m.receiveShadow=true;world.add(m);return m;}
+function wbox(x0,x1,y0,y1,z0,z1,mat,sh=true){const m=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0),mat);m.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);m.castShadow=sh;m.receiveShadow=true;world.add(m);return m;}
+/* พื้น: หญ้า ลานคอนกรีต ถนน */
+slab(-60,70,-60,60,-.004,MW({map:tr(T.grass,65,60)}));
+slab(-2.6,10.7,-16.5,.1,-.002,MW({map:tr(T.conc,9.3,9),roughness:.85}));   /* ลานในบ้าน แผ่นละ 1.5 ม. */
+slab(-.15,5.15,.1,3.4,-.002,MW({map:tr(T.conc,3.6,2.2),roughness:.85}));     /* ลานหน้าบ้านถึงขอบถนน */
+slab(-60,70,3.55,11.5,-.003,MW({map:tr(T.asph,40,3),roughness:.95}));       /* ถนน */
+wbox(-60,70,-.02,.12,3.4,3.58,MW({map:tr(T.conc,60,.2),color:0xd9d4ca}),false);  /* ขอบคันหิน */
+{const lm=new THREE.MeshStandardMaterial({color:0xe8e4d8,roughness:.8});for(let x=-58;x<68;x+=6){const m=new THREE.Mesh(new THREE.PlaneGeometry(3,.12).rotateX(-Math.PI/2),lm);m.position.set(x,0,7.55);m.receiveShadow=true;world.add(m);}}
+/* กำแพงรั้วปูน (ตามแนวกำแพงอ้างอิงเดิม) + เสาทุก 3 ม. + บัวหัวกำแพง */
+const plas=MW({map:tr(T.plas,2,1),color:0xf2eee6}),cap=MW({color:0x8c8f93,roughness:.6}),stone=MW({map:tr(T.brick,4,.6),roughness:.85});
+function wall(x0,x1,z0,z1,h=1.5){const L=Math.max(x1-x0,z1-z0),alongX=(x1-x0)>(z1-z0);
+ wbox(x0,x1,0,.45,z0,z1,stone);wbox(x0,x1,.45,h,z0,z1,plas);wbox(x0-.03,x1+.03,h,h+.06,z0-.03,z1+.03,cap);
+ const n=Math.max(1,Math.round(L/3));for(let i=0;i<=n;i++){const t=i/n;const cx=alongX?x0+(x1-x0)*t:(x0+x1)/2,cz=alongX?(z0+z1)/2:z0+(z1-z0)*t;
+  wbox(cx-.13,cx+.13,0,h+.18,cz-.13,cz+.13,plas);wbox(cx-.17,cx+.17,h+.18,h+.25,cz-.17,cz+.17,cap);}}
+/* รั้วต้นไทรเกาหลี: ทรงพุ่มตัดแต่ง ผิวใบหนาแน่น */
+T.leaf=ctex(512,512,(x,w,h)=>{x.fillStyle='#16300d';x.fillRect(0,0,w,h);const cs=['#2c5a19','#3a7022','#4b862b','#5c9a33','#264f15','#6fae3c','#335f1c'];
+ for(let i=0;i<5200;i++){const X=rnd()*w,Y=rnd()*h,a=rnd()*Math.PI,l=4+rnd()*5;x.fillStyle=cs[Math.floor(rnd()*cs.length)];x.globalAlpha=.75+rnd()*.25;x.beginPath();x.ellipse(X,Y,l,l*.55,a,0,Math.PI*2);x.fill();
+  if(rnd()<.25){x.fillStyle='rgba(190,230,120,.35)';x.beginPath();x.ellipse(X-1,Y-1,l*.5,l*.22,a,0,Math.PI*2);x.fill();}}x.globalAlpha=1;});
+const leafM=MW({map:T.leaf,bumpMap:T.leaf,bumpScale:2.2,roughness:.82,color:0xe6f0dc});
+function hedge(x0,x1,z0,z1,h=1.6){const along=(x1-x0)>=(z1-z0),L=along?x1-x0:z1-z0,n=Math.max(1,Math.round(L/2.4));
+ for(let i=0;i<n;i++){const a=i/n,b=(i+1)/n,hh=h+(rnd()-.5)*.1;const sx0=along?x0+L*a:x0,sx1=along?x0+L*b+.06:x1,sz0=along?z0:z0+L*a,sz1=along?z1:z0+L*b+.06;
+  const W=sx1-sx0,Dp=sz1-sz0,cx=(sx0+sx1)/2,cz=(sz0+sz1)/2;
+  const g=new THREE.BoxGeometry(W,hh,Dp,Math.ceil(W*16),Math.ceil(hh*16),Math.ceil(Dp*16));const p=g.attributes.position,v=new THREE.Vector3(),dv=new THREE.Vector3();
+  for(let k=0;k<p.count;k++){v.fromBufferAttribute(p,k);const qx=v.x/(W/2),qy=v.y/(hh/2),qz=v.z/(Dp/2);dv.set(qx**7,Math.max(qy,0)**7,qz**7);if(dv.lengthSq()<1e-9)continue;dv.normalize();
+   const wx=v.x+cx,wy=v.y+hh/2,wz=v.z+cz;const nz=Math.sin(wx*13+wz*7)*Math.sin(wy*11+wx*5)*.5+Math.sin(wx*31+wy*23+wz*17)*.28+Math.sin(wx*71+wz*59+wy*43)*.14;
+   const edge=Math.max(0,Math.abs(qx)+Math.max(qy,0)+Math.abs(qz)-1.6);v.addScaledVector(dv,.035*nz-.05*edge);if(qy<-.98)v.y=-hh/2;p.setXYZ(k,v.x,v.y,v.z);}
+  g.computeVertexNormals();const uv=g.attributes.uv;for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*Math.max(W,Dp)/.7,uv.getY(k)*hh/.7);
+  const m=new THREE.Mesh(g,leafM);m.position.set(cx,hh/2,cz);m.castShadow=true;m.receiveShadow=true;world.add(m);}}
+/* ต้นไทรอยู่นอกสุดฝั่งถนน ระนาบเดียวกันทั้งสองฝั่ง · บาน ราง มอเตอร์อยู่ด้านใน */
+hedge(-8,-.15,.15,.85);hedge(5.15,16,.15,.85);hedge(-8.6,-7.9,-17,.15);hedge(15.3,16,-17,.15);
+/* บ้าน 2 ชั้น */
+{const H=MW({map:tr(T.plas,6,3),color:0xf4f1ea}),glass=new THREE.MeshStandardMaterial({color:0x1d2a33,roughness:.08,metalness:.9}),frameM=MW({color:0x3a3d40,roughness:.5,metalness:.4}),wood=MW({color:0x6b4a2f,roughness:.7});
+ const z0=-16,z1=-11.2,x0=-2.4,x1=10.2;
+ wbox(x0,x1,0,.45,z0-.1,z1+.4,MW({map:tr(T.conc,6,2)}));wbox(x0,x1,.45,3.4,z0,z1,H);wbox(x0,x1,3.4,3.55,z0-.1,z1+.12,cap);wbox(x0+1.5,x1-.6,3.55,6.4,z0,z1-.3,H);
+ const win=(xa,xb,ya,yb,z)=>{wbox(xa-.06,xb+.06,ya-.06,yb+.06,z-.02,z+.06,frameM);wbox(xa,xb,ya,yb,z,z+.07,glass,false);wbox((xa+xb)/2-.025,(xa+xb)/2+.025,ya,yb,z+.07,z+.09,frameM,false);};
+ win(.0,2.2,1.0,2.6,z1);win(6.5,9.4,1.0,2.6,z1);win(2.4,4.6,4.3,5.9,z1-.3);win(6.2,8.8,4.3,5.9,z1-.3);
+ wbox(3.6,5.0,.45,2.75,z1,z1+.08,wood);wbox(3.45,5.15,2.75,2.9,z1,z1+.1,frameM);
+ /* หลังคาปั้นหยา */
+ const rg=new THREE.ConeGeometry(1,1,4,1,false,Math.PI/4);rg.scale(1/Math.SQRT1_2,1,1/Math.SQRT1_2);const roof=new THREE.Mesh(rg,MW({map:T.roof,roughness:.75,color:0x8a9099}));
+ roof.scale.set((x1-x0-1.5+.6+1.0)/2*1.0,1.9,(z1-.3-z0+1.0)/2);roof.position.set((x0+1.5+x1-.6)/2,6.4+.95,(z0+z1-.3)/2);roof.castShadow=true;roof.receiveShadow=true;world.add(roof);
+ const r2=new THREE.Mesh(rg.clone(),roof.material);r2.scale.set((1.5+.8)/2,1.0,(z1-z0+.8)/2);r2.position.set(x0+.75,3.55+.5,(z0+z1)/2);r2.castShadow=true;world.add(r2);}
+/* ต้นไม้ (ทรงพุ่มผิวขรุขระ) */
+function blob(r){let g=new THREE.IcosahedronGeometry(r,4);g.deleteAttribute('normal');g.deleteAttribute('uv');g=mergeVertices(g);const p=g.attributes.position,v=new THREE.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const n=Math.sin(v.x*7.1/r)*Math.sin(v.y*6.3/r+1.3)*Math.sin(v.z*7.7/r+.7);v.multiplyScalar(1+.13*n+.05*(Math.sin(v.x*23/r+v.z*19/r)));p.setXYZ(i,v.x,v.y,v.z);}g.computeVertexNormals();return g;}
+function tree(x,z,s=1){const tk=new THREE.Mesh(new THREE.CylinderGeometry(.09*s,.14*s,2.2*s,8),MW({color:0x5a4330}));tk.position.set(x,1.1*s,z);tk.castShadow=true;world.add(tk);
+ const lm=MW({color:[0x3f6a2b,0x4a7330,0x375f26][Math.floor(rnd()*3)],roughness:.9});[[0,2.7,0,1.1],[.6,2.4,.2,.8],[-.5,2.5,-.3,.85],[.1,3.3,-.1,.8],[-.2,2.2,.5,.7]].forEach(([dx,dy,dz,r])=>{const m=new THREE.Mesh(blob(r*s),lm);m.position.set(x+dx*s,dy*s,z+dz*s);m.castShadow=true;m.receiveShadow=true;world.add(m);});}
+tree(-1.8,-2.6,1.15);tree(9.6,-6.8,1.3);tree(-6,2.3,1.4);tree(15,1.9,1.2);
+/* ================= อุปกรณ์ไฟฟ้า/ควบคุม · สายไฟ · รถ · วง BLE (พิกัดจริง มม.) ================= */
+const blackM=new THREE.MeshStandardMaterial({color:0x121518,roughness:.6,metalness:.1});
+const silverM=new THREE.MeshStandardMaterial({color:0xc9ced2,metalness:1,roughness:.3});
+const termM=new THREE.MeshStandardMaterial({color:0x2a6bd1,roughness:.5});
+const yelM=new THREE.MeshStandardMaterial({color:0xffd21a,roughness:.5});
+const greyBtn=new THREE.MeshStandardMaterial({color:0xbfc4c7,roughness:.5});
+const magM=new THREE.MeshStandardMaterial({color:0xd8282f,roughness:.45});
+const lidM=new THREE.MeshPhysicalMaterial({color:0xdfe8ee,transparent:true,opacity:.16,roughness:.05,metalness:0,depthWrite:false});
+const emptyG=new THREE.BufferGeometry();emptyG.setAttribute('position',new THREE.Float32BufferAttribute([],3));
+function pathOf(pts,rad=22){const P=pts.map(p=>new THREE.Vector3(p[0]*S,p[1]*S,p[2]*S)),cp=new THREE.CurvePath();let cur=P[0].clone();
+ for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];
+  if(i<P.length-1){const c=P[i+1],d1=b.clone().sub(a),d2=c.clone().sub(b);const r=Math.min(rad*S,d1.length()/2,d2.length()/2);
+   const p1=b.clone().addScaledVector(d1.normalize(),-r),p2=b.clone().addScaledVector(d2.normalize(),r);
+   if(cur.distanceTo(p1)>1e-6)cp.add(new THREE.LineCurve3(cur.clone(),p1));if(r>1e-6&&p1.distanceTo(p2)>1e-6)cp.add(new THREE.QuadraticBezierCurve3(p1,b.clone(),p2));cur=p2;}
+  else if(cur.distanceTo(b)>1e-6)cp.add(new THREE.LineCurve3(cur.clone(),b.clone()));}
+ return cp;}
+function tubeGeo(pts,r,rad){const cp=pathOf(pts,rad);return new THREE.TubeGeometry(cp,Math.min(1600,Math.max(8,Math.ceil(cp.getLength()/.012))),r*S,8,false);}
+function rtube(cat,pts,r,ex,opt={}){const m=new THREE.Mesh(tubeGeo(pts,r,opt.rad));return reg(m,cat,fix,ex,{...opt,edgeGeo:emptyG});}
+
+/* ---- แผ่นยึดมอเตอร์ + พุก ---- */
+{const PL=CFG.PLATE,E=[1900,-130,-1200],zc=-177;
+ bx('motor_plate',[D.pinX-PL.w/2,D.pinX+PL.w/2],[60,60+PL.t],[zc-PL.d/2,zc+PL.d/2],fix,E,{r:0});
+ [[-135,-70],[135,-70],[-135,70],[135,70]].forEach(([dx,dz])=>cyl('motor_plate',6,34,[D.pinX+dx,70,zc+dz],fix,E,{mat:silverM}));}
+
+/* ---- บอร์ดควบคุมในฝามอเตอร์ + ขั้วต่อ ---- */
+const BE=[1900,560,-1200];
+bx('board',[5245,5395],[230,330],[-272,-268],fix,BE,{r:0});
+bx('board',[5300,5345],[285,315],[-268,-252],fix,BE,{mat:blackM,r:1});
+cyl('board',9,24,[5270,300,-256],fix,BE,{ax:'z',mat:blackM});cyl('board',6,18,[5372,305,-259],fix,BE,{ax:'z',mat:blackM});
+const BT={};['L','N','PE','LAMP','OPEN','CLOSE','STEP','COM','PH','12V'].forEach((n,i)=>{const x=5254+i*14.5;BT[n]=[x,236,-262];
+ bx('board',[x-6.5,x+6.5],[230,246],[-268,-256],fix,BE,{mat:termM,r:1});cyl('board',2.5,2,[x,241,-255],fix,BE,{ax:'z',mat:silverM});});
+
+/* ---- กล่องควบคุม IP65 บนเสาประคอง (ด้านในบ้าน) ---- */
+const CB=CFG.CTRL_BOX,cbx0=5050-CB.w/2,cbx1=5050+CB.w/2,cby0=CB.y-CB.h/2,cby1=CB.y+CB.h/2,cbz1=-200,cbz0=cbz1-CB.d,BX=[700,250,-1100];
+bx('ctrl_box',[cbx0,cbx1],[cby0,cby1],[cbz1-3,cbz1],fix,BX,{r:0});
+bx('ctrl_box',[cbx0,cbx0+3],[cby0,cby1],[cbz0+3,cbz1-3],fix,BX,{r:0});bx('ctrl_box',[cbx1-3,cbx1],[cby0,cby1],[cbz0+3,cbz1-3],fix,BX,{r:0});
+bx('ctrl_box',[cbx0+3,cbx1-3],[cby0,cby0+3],[cbz0+3,cbz1-3],fix,BX,{r:0});bx('ctrl_box',[cbx0+3,cbx1-3],[cby1-3,cby1],[cbz0+3,cbz1-3],fix,BX,{r:0});
+bx('ctrl_box',[cbx0,cbx1],[cby0,cby1],[cbz0,cbz0+3],fix,BX,{mat:lidM,r:0});
+[4995,5105].forEach(x=>cyl('ctrl_box',7,12,[x,cby0-6,-235],fix,BX,{mat:blackM}));
+/* ของในกล่อง */
+bx('psu',[4983,5043],[1005,1040],[-228,-203],fix,BX,{r:2});bx('psu',[4990,5036],[1018,1028],[-229,-228],fix,BX,{mat:termM,r:0});
+bx('fuse',[4983,5033],[985,1000],[-218,-203],fix,BX,{r:2});cyl('fuse',4,30,[5008,992.5,-220],fix,BX,{ax:'x',mat:silverM});
+bx('terminal',[4983,5043],[958,978],[-218,-203],fix,BX,{r:1});for(let i=0;i<8;i++)cyl('terminal',2.2,2,[4987+i*7.4,968,-219],fix,BX,{ax:'z',mat:silverM});
+bx('esp32',[5058,5113],[1008,1036],[-206,-203],fix,BX,{r:0});bx('esp32',[5086,5111],[1012,1032],[-209,-206],fix,BX,{mat:silverM,r:0});
+bx('esp32',[5060,5112],[1032,1036],[-212,-206],fix,BX,{mat:blackM,r:0});bx('esp32',[5060,5112],[1008,1012],[-212,-206],fix,BX,{mat:blackM,r:0});
+cyl('esp32',1.6,2,[5108,1028,-210],fix,BX,{ax:'z',mat:silverM});
+bx('relay',[5068,5118],[958,998],[-205,-203],fix,BX,{r:0});bx('relay',[5082,5110],[961,976],[-222,-205],fix,BX,{r:1});bx('relay',[5082,5110],[981,996],[-222,-205],fix,BX,{r:1});
+bx('relay',[5070,5076],[992,997],[-209,-205],fix,BX,{mat:yelM,r:0});
+bx('rxb6',[5046,5060],[958,988],[-206,-203],fix,BX,{r:0});cyl('rxb6',2,10,[5053,994,-205],fix,BX,{mat:silverM});
+
+/* ---- เสาอากาศ: นอกกล่อง ตั้งตรงบนแผ่นหัวเสาประคองฝั่งถนน ไม่มีเหล็กบัง ---- */
+const AE=[300,600,300],AX=5100,AZ=70,AY=1355+14;
+cyl('antenna',6,14,[AX,1362,AZ],fix,AE,{mat:silverM});
+cyl('antenna',CFG.ANTENNA.dia/2,CFG.ANTENNA.len,[AX,AY+CFG.ANTENNA.len/2,AZ],fix,AE,{r2:CFG.ANTENNA.dia/2-1});
+rtube('antenna',[[5108,1028,-210],[5108,1060,-226],[5108,1318,-226],[5108,1318,AZ],[AX,1355,AZ]],1.5,[0,0,0],{rad:20});
+const ANT=new THREE.Vector3(AX*S,(AY+CFG.ANTENNA.len/2)*S,AZ*S);
+
+/* ---- เซนเซอร์ตำแหน่ง (แม่เหล็กช่องห่างกว้าง) ---- */
+const PSN=CFG.POS_SENSOR,yc=PSN.yClosed,yo=PSN.yOpen;
+bx('pos_closed',[-60,-40],[yc-8,yc+8],[-92,-50],fix,[-700,0,-500],{mat:blackM,r:1});
+bx('pos_closed',[-60,-5+PSN.w],[yc-8,yc+8],[-95,-92],fix,[-700,0,-500],{mat:blackM,r:0});
+bx('pos_closed',[-5,-5+PSN.w],[yc-PSN.h/2,yc+PSN.h/2],[-92,-92+PSN.t],fix,[-700,0,-500],{r:3});
+bx('pos_closed',[10,50],[yc-12,yc+12],[-37,-25],gateG,[0,0,-300],{mat:magM,r:2});
+bx('pos_open',[5030,5050],[yo-8,yo+8],[-100,-92],fix,[900,0,-700],{mat:blackM,r:0});
+bx('pos_open',[5000,5000+PSN.w],[yo-PSN.h/2,yo+PSN.h/2],[-92,-92+PSN.t],fix,[900,0,-700],{r:3});
+bx('pos_open',[10,50],[yo-12,yo+12],[-37,-25],gateG,[0,0,-300],{mat:magM,r:2});
+
+/* ---- ท่อและสายที่ฝังดิน ---- */
+const UG=[0,-600,-300];
+rtube('conduit',[[-60,430,-180],[-60,-450,-180],[-60,-450,-300],[5050,-450,-300]],CFG.CONDUIT.dia/2,UG,{rad:60});
+rtube('cable_vct',[[-60,445,-150],[-60,430,-180],[-60,-450,-180],[-60,-450,-300],[5050,-450,-300],[5230,-300,-300],[5230,110,-286]],3,UG,{rad:50});
+rtube('cable_vct',[[4990,445,-150],[4990,-300,-150],[5238,-300,-280],[5238,110,-280]],3,UG,{rad:50});
+const RCX=CFG.RCBO.x,RCY=CFG.RCBO.y;
+rtube('cable_pwr',[[RCX,RCY-80,-11155],[RCX,-350,-11155],[RCX,-350,-420],[5250,-350,-420],[5250,-350,-200],[5250,110,-200]],5,UG,{rad:120});
+rtube('cable_pwr',[[5200,110,-276],[5200,-300,-276],[4995,-300,-276],[4995,-300,-235],[4995,945,-235]],4,UG,{rad:60});
+rtube('conduit_pwr',[[RCX,RCY-90,-11155],[RCX,-350,-11155],[RCX,-350,-420],[5250,-350,-420],[5250,-350,-200],[5250,60,-200]],13,UG,{rad:150});
+rtube('conduit_pwr',[[4995,940,-235],[4995,-300,-235],[4995,-300,-276],[5200,-300,-276],[5200,60,-276]],13,UG,{rad:80});
+rtube('conduit_pwr',[[5105,940,-235],[5105,-300,-235],[5105,-300,-300],[5226,-300,-300],[5226,60,-300]],13,UG,{rad:80});
+rtube('conduit_pwr',[[5115,1318,-180],[5115,-300,-180],[5244,-300,-286],[5244,60,-286]],13,UG,{rad:80});
+
+/* ---- เบรกเกอร์กันดูด + สวิตช์ผนัง (ผนังหน้าบ้าน z = -11,200) ---- */
+bx('rcbo',[RCX-90,RCX+90],[RCY-80,RCY+80],[-11200,-11110],fix,[0,0,0],{r:6});
+bx('rcbo',[RCX-18,RCX+18],[RCY-45,RCY+45],[-11110,-11104],fix,[0,0,0],{mat:greyBtn,r:2});bx('rcbo',[RCX-6,RCX+6],[RCY,RCY+20],[-11104,-11096],fix,[0,0,0],{mat:termM,r:1});
+{const WS=CFG.WALL_SW;bx('wall_sw',[WS.x-WS.w/2,WS.x+WS.w/2],[WS.y-WS.h/2,WS.y+WS.h/2],[-11200,-11200+WS.t],fix,[0,0,0],{r:6});
+ [-1,1].forEach(s=>bx('wall_sw',[WS.x+(s<0?-38:2),WS.x+(s<0?-2:38)],[WS.y-32,WS.y+32],[-11185,-11181],fix,[0,0,0],{mat:greyBtn,r:2}));}
+
+/* ---- รีโมท 3 ตัว + บีคอนสำรอง วางโชว์ ---- */
+bx('remote',[6090,6110],[0,740],[-910,-890],fix,[0,0,0],{mat:blackM,r:0});bx('remote',[5940,6260],[740,750],[-1000,-800],fix,[0,0,0],{mat:blackM,r:2});
+for(let i=0;i<3;i++){const x=5975+i*80,R0=CFG.REMOTE;bx('remote',[x,x+R0.w],[750,750+R0.t],[-960,-960+R0.l],fix,[0,0,0],{r:5});
+ for(let j=0;j<4;j++)cyl('remote',5,3,[x+10+(j%2)*15,750+R0.t+1,-945+Math.floor(j/2)*16],fix,[0,0,0],{mat:greyBtn});}
+bx('beacon_C3',[6215,6215+CFG.BEACON.w],[750,756],[-880,-880+CFG.BEACON.h],fix,[0,0,0],{r:0});
+
+/* ---- รถ 3 คัน (low-poly ขนาดจริง) + บีคอน ESP32-C3 + สาย USB ---- */
+const VEH={},NAME=id=>CFG.VEH[id]?.n||id;
+const tireM=new THREE.MeshStandardMaterial({color:0x151515,roughness:.85}),rimM=new THREE.MeshStandardMaterial({color:0xb9bec2,metalness:1,roughness:.25}),
+ glassM=new THREE.MeshStandardMaterial({color:0x0e1418,roughness:.06,metalness:.9}),lightM=new THREE.MeshStandardMaterial({color:0xfff6dd,emissive:0xfff2cc,emissiveIntensity:.4}),
+ tailM=new THREE.MeshStandardMaterial({color:0x7a0d10,emissive:0x400000,roughness:.3}),seatM=new THREE.MeshStandardMaterial({color:0x1a1a1a,roughness:.8});
+function parkV(v){v.G.position.set(v.park[0],0,v.park[1]);v.G.rotation.y=Math.PI/2;v.moving=false;v.path=null;v.queue=[];}
+function mkVeh(id,ctr){const c=CFG.VEH[id],G=new THREE.Group();scene.add(G);const L=c.L/1000,W=c.W/1000,H=c.H/1000;
+ const paintM=new THREE.MeshPhysicalMaterial({color:c.col,metalness:.55,roughness:.3,clearcoat:1,clearcoatRoughness:.08});
+ const put=(geo,mat,x,y,z,cat=id)=>{const m=new THREE.Mesh(geo);m.position.set(x,y,z);reg(m,cat,G,[0,0,0],{mat,edgeGeo:emptyG});return m;};
+ const RB=(a,b,d,r)=>new RoundedBoxGeometry(a,b,d,3,r);
+ const wheel=(x,z,r,w)=>{put(new THREE.CylinderGeometry(r,r,w,22).rotateX(Math.PI/2),tireM,x,r,z);put(new THREE.CylinderGeometry(r*.62,r*.62,w+.01,16).rotateX(Math.PI/2),rimM,x,r,z);};
+ let bc;
+ if(id==='vios'){[[1.28,1],[-1.27,1],[1.28,-1],[-1.27,-1]].forEach(([x,s])=>wheel(x,s*(W/2-.17),.3,.2));
+  put(RB(L,.62,W,.16),paintM,0,.58,0);put(RB(2.4,.5,W-.1,.17),glassM,-.18,1.1,0);put(RB(1.95,.1,W-.2,.04),paintM,-.24,H-.05,0);
+  [.58,-.58].forEach(z=>{put(new THREE.BoxGeometry(.04,.1,.32),lightM,L/2-.01,.72,z);put(new THREE.BoxGeometry(.04,.1,.32),tailM,-L/2+.01,.74,z);});bc=[.55,.46,0];}
+ else if(id==='dmax'){[[1.6,1],[-1.5,1],[1.6,-1],[-1.5,-1]].forEach(([x,s])=>wheel(x,s*(W/2-.2),.38,.26));
+  put(RB(L,.7,W,.14),paintM,0,.8,0);put(RB(2.25,.56,W-.1,.16),glassM,.62,1.43,0);put(RB(2.05,.09,W-.18,.04),paintM,.58,H-.045,0);
+  [1,-1].forEach(s=>put(new THREE.BoxGeometry(2.0,.3,.05),paintM,-L/2+1.05,1.3,s*(W/2-.03)));put(new THREE.BoxGeometry(.05,.3,W-.06),paintM,-L/2+.03,1.3,0);
+  [.62,-.62].forEach(z=>{put(new THREE.BoxGeometry(.04,.14,.3),lightM,L/2-.01,.98,z);put(new THREE.BoxGeometry(.04,.22,.12),tailM,-L/2+.01,1.05,z);});bc=[1.15,.66,0];}
+ else{[.62,-.62].forEach(x=>wheel(x,0,.27,.1));
+  put(RB(1.05,.36,.34,.08),paintM,0,.55,0);put(RB(.72,.1,.3,.04),seatM,-.2,.78,0);
+  put(new THREE.CylinderGeometry(.025,.025,.8,8).rotateZ(.35),silverM,.52,.62,0);put(new THREE.CylinderGeometry(.018,.018,W,8).rotateX(Math.PI/2),blackM,.45,1.02,0);
+  [1,-1].forEach(s=>put(new THREE.CylinderGeometry(.008,.008,.1,6),blackM,.43,H-.05,s*.26));
+  put(RB(.18,.22,.26,.05),paintM,.5,.88,0);put(new THREE.BoxGeometry(.03,.08,.1),lightM,.6,.9,0);bc=[.38,.72,0];}
+ put(new THREE.BoxGeometry(CFG.BEACON.w/1000,.006,CFG.BEACON.h/1000),null,bc[0],bc[1],bc[2],'beacon_C3');
+ put(new THREE.BoxGeometry(.03,.02,.025),blackM,bc[0]+.17,bc[1]+.03,bc[2]);
+ put(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(bc[0]+.011,bc[1],bc[2]),new THREE.Vector3(bc[0]+.08,bc[1]-.07,bc[2]+.03),new THREE.Vector3(bc[0]+.155,bc[1]+.03,bc[2])),16,.0028,6),null,0,0,0,'usb_cable');
+ const v=VEH[id]={id,G,L,W,H,c,park:[c.park[0]/1000,c.park[1]/1000],bl:new THREE.Vector3(...bc),bc:{on:false,ctr,acc:0},path:null,moving:false,done:false,queue:[],v:0};
+ parkV(v);return v;}
+mkVeh('vios',5000);mkVeh('dmax',7000);mkVeh('moto',9000);
+
+/* ---- วง BLE รอบเสาอากาศ ---- */
+const bleObjs=[];
+for(const [k,r] of [['ble_open',CFG.OPEN_R],['ble_lost',CFG.LOST_R]]){const col=k==='ble_open'?0x5ddcff:0xffb23e;
+ const m=new THREE.Mesh(new THREE.SphereGeometry(r*S,64,32),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:k==='ble_open'?.06:.035,depthWrite:false}));
+ m.position.copy(ANT);reg(m,k,scene,[0,0,0],{mat:m.material,edgeGeo:emptyG});m.userData.keep=true;m.userData.noPick=true;m.castShadow=m.receiveShadow=false;m.renderOrder=2;
+ const lm=new THREE.LineBasicMaterial({color:col,transparent:true,opacity:.85});const rr=Math.sqrt(Math.max(0,(r*S)**2-ANT.y**2));
+ const ring=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({length:180},(_,i)=>new THREE.Vector3(Math.cos(i/180*Math.PI*2)*rr,-ANT.y+.03,Math.sin(i/180*Math.PI*2)*rr))),lm);m.add(ring);
+ for(let j=0;j<4;j++){const a=j*Math.PI/4;const arc=new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({length:65},(_,i)=>{const t=i/64*Math.PI;return new THREE.Vector3(Math.cos(t)*Math.cos(a)*r*S,Math.sin(t)*r*S,Math.cos(t)*Math.sin(a)*r*S);})),new THREE.LineBasicMaterial({color:col,transparent:true,opacity:.28}));m.add(arc);}
+ const e=document.createElement('div');e.className='dimt s';e.textContent=k==='ble_open'?`วงสั่งเปิด ${fmt(r/1000)} ม.`:`วงหลุดสัญญาณ ${fmt(r/1000)} ม.`;const o=new CSS2DObject(e);o.position.set(rr*.71,-ANT.y+.1,rr*.71);m.add(o);m.userData.lbl=o;
+ bleObjs.push(m);}
+
+/* ---- คนเดินในฉาก (ใช้ในสถานการณ์) ---- */
+function mkPerson(col){const G=new THREE.Group(),M1=new THREE.MeshStandardMaterial({color:col,roughness:.8}),M2=new THREE.MeshStandardMaterial({color:0x2b2f36,roughness:.8}),SK=new THREE.MeshStandardMaterial({color:0xc99a74,roughness:.7});
+ const a=new THREE.Mesh(new THREE.CylinderGeometry(.08,.09,.85,10),M2);a.position.set(0,.43,0);const b=new THREE.Mesh(new THREE.CylinderGeometry(.17,.2,.66,12),M1);b.position.y=1.18;const h=new THREE.Mesh(new THREE.SphereGeometry(.11,14,10),SK);h.position.y=1.62;
+ G.add(a,b,h);G.traverse(o=>{if(o.isMesh)o.castShadow=true;});G.visible=false;scene.add(G);return {G,tgt:null,spd:1.4};}
+const PED=mkPerson(0x3b7dd8),ATK=mkPerson(0x222222);
+{const ph=new THREE.Mesh(new THREE.BoxGeometry(.08,.15,.02),new THREE.MeshStandardMaterial({color:0x111,emissive:0x3355ff,emissiveIntensity:1}));ph.position.set(.25,1.25,0);ATK.G.add(ph);}
+
+/* ---- เลเยอร์สายไฟ (ปุ่ม "สายไฟ") ---- */
+const wireG=new THREE.Group();wireG.visible=false;scene.add(wireG);const WL=[];
+const WC={L:0xd42222,N:0x1a1a1a,PE:0x9ccc2a,V5:0xff8c1a,G5:0x8a4a00,SIG:0x2f6bff,VCT:0xa3acb1,USB:0x22c55e};
+const wMat={};const wm=c=>wMat[c]||(wMat[c]=new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.97,depthTest:false,depthWrite:false}));
+function wire(c,pts,r=1.4,rad=18){const m=new THREE.Mesh(tubeGeo(pts,r,rad),wm(c));m.renderOrder=6;wireG.add(m);return m;}
+function wlab(t,p,far=1.4,cls=''){const e=document.createElement('div');e.className='wl '+cls;e.textContent=t;const o=new CSS2DObject(e);o.position.set(p[0]*S,p[1]*S,p[2]*S);o.visible=false;scene.add(o);WL.push({o,far});}
+const off=(pts,k)=>pts.map(p=>[p[0]+k,p[1],p[2]+k]);
+const toT=(n,zz=-268)=>{const t=BT[n];return [[t[0],170,zz],[t[0],t[1]-4,-264]];};
+const EP={P5:[5034,1007,-216],PG:[5041,1007,-216],E5:[5061,1010,-208],EG:[5065,1010,-208],G25:[5075,1034,-208],G26:[5080,1034,-208],G32:[5090,1034,-208],G33:[5095,1034,-208],G27:[5100,1034,-208],EG2:[5106,1034,-208],
+ DCP:[5070,992,-208],DCN:[5070,987,-208],IN1:[5070,982,-208],IN2:[5070,977,-208],COM1:[5116,995,-214],NO1:[5116,990,-214],COM2:[5116,975,-214],NO2:[5116,970,-214]};
+let ROUTES=[];
+function buildWires(){for(const m of [...wireG.children]){m.geometry.dispose();wireG.remove(m);}for(const l of WL)scene.remove(l.o);WL.length=0;ROUTES=[];
+ const step=CFG.RELAY_MODE==='step';
+ /* 1 ไฟบ้าน 220V → บอร์ด L/N/PE */
+ const T1=[[RCX,RCY-80,-11155],[RCX,-350,-11155],[RCX,-350,-420],[5250,-350,-420],[5250,-350,-200],[5250,120,-200]];
+ [['L',-5,WC.L],['N',0,WC.N],['PE',5,WC.PE]].forEach(([n,k,c])=>wire(c,[...off(T1,k),...toT(n)],1.8,40));
+ ROUTES.push({n:1,c:[WC.L,WC.N,WC.PE],t:'ไฟบ้าน 220V',f:'เบรกเกอร์กันดูด RCBO หน้าบ้าน',to:'บอร์ด BSM ขั้ว L · N · PE (สายดิน)'});
+ /* 2 220V จากขั้วเดียวกัน → ฟิวส์ 1A → PSU */
+ const T2=[[5200,120,-276],[5200,-300,-276],[4995,-300,-276],[4995,-300,-235],[4995,955,-235]];
+ wire(WC.L,[[BT.L[0],BT.L[1]-4,-262],[BT.L[0],170,-262],...off(T2,-3),[4992,975,-232],[4986,992,-214]],1.3);
+ wire(WC.L,[[5031,992,-214],[5036,1000,-234],[4990,1002,-234],[4990,1007,-216]],1);
+ wire(WC.N,[[BT.N[0],BT.N[1]-4,-262],[BT.N[0],170,-262],...off(T2,3),[4998,966,-232],[4998,968,-219],[4999,980,-234],[4999,1002,-234],[4999,1007,-216]],1.3);
+ ROUTES.push({n:2,c:[WC.L,WC.N],t:'220V เข้ากล่อง',f:'บอร์ด BSM ขั้ว L · N (ขั้วเดียวกับข้อ 1)',to:'L → ฟิวส์ 1A → PSU L · N → เทอร์มินัล → PSU N'});
+ /* 3 PSU 5V → ESP32 + รีเลย์ */
+ wire(WC.V5,[EP.P5,[5034,1004,-236],[5061,1004,-236],EP.E5],1);wire(WC.V5,[EP.P5,[5034,995,-238],[5066,995,-238],EP.DCP],1);
+ wire(WC.G5,[EP.PG,[5041,1001,-240],[5065,1001,-240],EP.EG],1);wire(WC.G5,[EP.PG,[5041,989,-240],[5066,989,-240],EP.DCN],1);
+ ROUTES.push({n:3,c:[WC.V5,WC.G5],t:'ไฟ 5V',f:'PSU +VO · −VO',to:'ESP32 5V · GND และรีเลย์ DC+ · DC−'});
+ /* 4 GPIO → รีเลย์ */
+ wire(WC.SIG,[EP.G25,[5075,1044,-244],[5063,1044,-244],[5063,982,-244],EP.IN1],.9);
+ if(!step)wire(WC.SIG,[EP.G26,[5080,1046,-247],[5061,1046,-247],[5061,977,-247],EP.IN2],.9);
+ ROUTES.push({n:4,c:[WC.SIG],t:'สั่งรีเลย์',f:step?'ESP32 GPIO25':'ESP32 GPIO25 · GPIO26',to:step?'รีเลย์ IN1 (STEP) · GPIO26 ไม่ใช้':'รีเลย์ IN1 (OPEN) · IN2 (CLOSE)'});
+ /* 5 หน้าสัมผัสรีเลย์ → ขั้วปุ่มกดบอร์ด */
+ const T5=[[5105,955,-235],[5105,-300,-235],[5105,-300,-300],[5226,-300,-300],[5226,120,-284]];
+ const rl=p=>[p,[p[0]+6,p[1],-242],[5105,962,-242]];
+ const pairs=step?[['NO1','STEP',-2],['COM1','COM',2]]:[['NO1','OPEN',-4],['COM1','COM',-1.5],['NO2','CLOSE',1.5],['COM2','COM',4]];
+ pairs.forEach(([a,b,k])=>wire(WC.SIG,[...rl(EP[a]),...off(T5,k),...toT(b,-270)],.9,30));
+ ROUTES.push({n:5,c:[WC.SIG],t:'หน้าสัมผัสแห้ง',f:step?'รีเลย์ช่อง 1 COM/NO':'รีเลย์ช่อง 1 และ 2 COM/NO',to:step?'บอร์ด BSM ขั้ว STEP · COM':'บอร์ด BSM ขั้ว OPEN · CLOSE · COM'});
+ /* 6 เซนเซอร์ตำแหน่ง → GPIO32/33 (INPUT_PULLUP) อีกขาลง GND */
+ const SR=[[5105,955,-238],[5105,1040,-250]];
+ const PCs=[[-5,yc,-84],[-35,yc,-110],[-60,yc,-184],[-60,-450,-184],[-60,-450,-304],[5050,-450,-304],[5102,-300,-304],[5102,-300,-238]];
+ wire(WC.SIG,[...off(PCs,-2),[5100,955,-240],[5096,1044,-250],[5090,1044,-250],EP.G32],.9,30);wire(WC.N,[...off(PCs,2),[5104,955,-240],[5106,1044,-250],EP.EG2],.9,30);
+ const POs=[[5070,yo,-84],[5110,yo,-84],[5110,yo,-238],[5110,955,-238]];
+ wire(WC.SIG,[...off(POs,-1.5),[5097,1046,-252],EP.G33],.9);wire(WC.N,[...off(POs,1.5),[5107,1046,-252],EP.EG2],.9);
+ ROUTES.push({n:6,c:[WC.SIG,WC.N],t:'เซนเซอร์ตำแหน่ง',f:'เซนเซอร์ปิดสนิท (เสารับ ผ่านท่อลอดทาง) · เซนเซอร์เปิดสุด (เสาประคอง)',to:'GPIO32 · GPIO33 (INPUT_PULLUP) อีกขาลง GND'});
+ /* 7 โฟโต้เซลล์ → บอร์ดโดยตรง */
+ const TX=[[-60,445,-150],[-60,430,-182],[-60,-100,-182],[-60,-100,-298],[5050,-100,-298],[5230,-300,-298],[5230,120,-282]];
+ wire(WC.VCT,[...off(TX,-2),...toT('12V')],1.2,30);wire(WC.VCT,[...off(TX,2),...toT('COM')],1.2,30);
+ const RXp=[[4990,445,-150],[4990,-300,-150],[5238,-300,-280],[5238,120,-280]];
+ [['12V',-3],['COM',0],['PH',3]].forEach(([n,k])=>wire(WC.VCT,[...off(RXp,k),...toT(n)],1.2,30));
+ ROUTES.push({n:7,c:[WC.VCT],t:'โฟโต้เซลล์ (VCT)',f:'ตัวส่ง TX ฝั่งเสารับ (วิ่งในท่อลอดทาง) · ตัวรับ RX ฝั่งมอเตอร์',to:'บอร์ด BSM ขั้ว 12V · COM · PH โดยตรง ไม่ผ่าน ESP32'});
+ /* 8 ไฟเตือน 220V */
+ const LP=[[5130,1355,-150],[5130,1330,-180],[5115,1318,-180],[5115,-300,-180],[5244,-300,-286],[5244,120,-286]];
+ wire(WC.L,[...off(LP,-2),...toT('LAMP')],1.2,30);wire(WC.N,[...off(LP,2),...toT('N')],1.2,30);
+ ROUTES.push({n:8,c:[WC.L,WC.N],t:'ไฟเตือน',f:'ไฟกะพริบบนหัวเสาประคอง',to:'บอร์ด BSM ขั้ว LAMP (220V) · N'});
+ /* 9 RXB6 → GPIO27 */
+ if(CFG.RXB6_ENABLED){wire(WC.SIG,[[5053,986,-208],[5053,986,-250],[5100,1048,-250],EP.G27],.8);wire(WC.V5,[EP.P5,[5034,962,-236],[5050,962,-236],[5050,962,-208]],.8);}
+ ROUTES.push({n:9,c:[WC.SIG],t:'ตัวรับ RXB6',f:'RXB6 DATA',to:CFG.RXB6_ENABLED?'ESP32 GPIO27 (เปิดใช้อยู่)':'GPIO27 — ปิดอยู่ (ใช้เมื่อบอร์ดจับคู่สวิตช์ผนังไม่ได้)',off:!CFG.RXB6_ENABLED});
+ /* ป้ายชื่อขั้ว (เห็นเมื่อซูมเข้าใกล้) */
+ for(const n in BT)wlab(n,[BT[n][0],BT[n][1]+18,-250],1.1);
+ [['+VO',EP.P5],['−VO',EP.PG],['5V',EP.E5],['GND',EP.EG],['G25',EP.G25],['G26',EP.G26],['G32',EP.G32],['G33',EP.G33],['G27',EP.G27],['DC+',EP.DCP],['DC−',EP.DCN],['IN1',EP.IN1],['IN2',EP.IN2],['COM1',EP.COM1],['NO1',EP.NO1],['COM2',EP.COM2],['NO2',EP.NO2],['L',[4990,1012,-216]],['N',[4999,1012,-216]],['ฟิวส์ 1A',[5008,1000,-222]]].forEach(([t,p])=>wlab(t,p,.75));
+ [['บอร์ด BSM',[5320,345,-262]],['กล่องควบคุม',[5050,1075,-235]],['RCBO 16A 30mA',[RCX,RCY+110,-11120]],['โฟโต้เซลล์ TX',[-60,580,-150]],['โฟโต้เซลล์ RX',[4980,580,-150]],['ปิดสนิท → GPIO32',[30,yc+40,-84]],['เปิดสุด → GPIO33',[5035,yo+40,-84]],['ไฟเตือน → LAMP',[5130,1530,-150]],['ท่อลอดทาง PVC 1/2"',[2500,-60,-300]]].forEach(([t,p])=>wlab(t,p,7,'b'));
+}
+buildWires();
+
+/* ท้องฟ้า + แสงแดด */
+const sunDir=new THREE.Vector3(12,11,9).normalize();
+const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{sd:{value:sunDir},sg:{value:1}},
+ vertexShader:'varying vec3 vd;void main(){vd=normalize(position);vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}',
+ fragmentShader:'uniform vec3 sd;uniform float sg;varying vec3 vd;void main(){float h=max(vd.y,0.);vec3 zen=vec3(.16,.38,.72),hor=vec3(.74,.85,.93),gnd=vec3(.55,.58,.55);vec3 c=mix(hor,zen,pow(h,.55));if(vd.y<0.)c=mix(hor,gnd,min(1.,-vd.y*6.));float s=max(dot(vd,sd),0.);c+=sg*vec3(1.,.9,.7)*(pow(s,600.)*6.+pow(s,12.)*.18);float cl=sin(vd.x*9.+vd.z*4.)*sin(vd.z*11.-vd.x*3.)*.5+.5;c=mix(c,vec3(.95,.96,.98),smoothstep(.72,.95,cl)*smoothstep(.05,.3,h)*.35);gl_FragColor=vec4(c,1.);}'});
+const sky=new THREE.Mesh(new THREE.SphereGeometry(800,48,24),skyMat);sky.frustumCulled=false;
+const skyMat2=skyMat.clone();skyMat2.uniforms.sg.value=0;const skyScene=new THREE.Scene();skyScene.add(new THREE.Mesh(sky.geometry,skyMat2));
+const envSky=pm.fromScene(skyScene,0).texture;scene.add(sky);sky.visible=false;
+scene.fog.near=30;scene.fog.far=140;const fogH=scene.fog,fogR=new THREE.Fog(0xc9dbe6,45,260);
+function setScene(on){if(on===scnOn)return;scnOn=on;CAT.found.meshes.forEach(m=>m.visible=!on);world.visible=sky.visible=on;[ground,shadowCatcher,g1,g2].forEach(o=>o.visible=!on);
+ scene.environment=on?envSky:envRoom;scene.environmentIntensity=on?.45:1;scene.fog=on?fogR:fogH;hemi.color.set(on?0xcfe6ff:0xbfe6ff);hemi.groundColor.set(on?0x5a5a40:0x1a1410);hemi.intensity=on?.35:.55;
+ sun.intensity=on?3.6:2.2;Object.assign(sun.shadow.camera,on?{left:-11,right:18,top:16,bottom:-14,far:60}:{left:-9,right:9,top:7,bottom:-7,far:40});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(on?4096:2048,on?4096:2048);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
+ rim.intensity=on?.15:.6;$('#stage').classList.toggle('render',on);R.toneMappingExposure=mode==='heat'?.9:(on?.85:1.05);}
+const ctxT=document.createElement('div');ctxT.className='dimt s';ctxT.textContent='แนวรั้วต้นไทรเกาหลี ฝั่งถนน (อ้างอิง)';const ctxO=new CSS2DObject(ctxT);ctxO.position.set(8,1.68,.5);scene.add(ctxO);
+
+/* ---------- เส้นบอกระยะ ---------- */
+const dimM=new THREE.LineBasicMaterial({color:0x5ddcff,depthTest:false,transparent:true,opacity:.95});
+const dims=[];
+function dim(parent,a,b,txt,tick,cls=''){const A=new THREE.Vector3(...a).multiplyScalar(S),B=new THREE.Vector3(...b).multiplyScalar(S),T=new THREE.Vector3(...tick).multiplyScalar(S);
+ const pts=[A,B,A.clone().add(T),A.clone().sub(T),B.clone().add(T),B.clone().sub(T)];
+ const g=new THREE.BufferGeometry().setFromPoints(pts);const l=new THREE.LineSegments(g,dimM);l.renderOrder=9;
+ const e=document.createElement('div');e.className='dimt '+cls;e.textContent=txt;const o=new CSS2DObject(e);o.position.copy(A).lerp(B,.5);l.add(o);parent.add(l);dims.push(l);return l;}
+dim(gateG,[0,1460,0],[5500,1460,0],'บานยาว 5,500',[0,45,0]);
+dim(scene,[-450,0,0],[-420,1300,0],'สูง 1,300',[45,0,0]);
+dim(scene,[0,5,620],[5000,5,620],'ช่องรถผ่าน 5,000',[0,0,45]);
+dim(scene,[0,5,980],[10500,5,980],'รางยาว 10,500',[0,0,45]);
+dim(gateG,[5620,0,40],[5620,140,40],'ใต้บาน 140',[30,0,0],'s');
+dim(gateG,[760,slatY(6)+50,45],[760,slatY(7),45],'ช่อง 24',[30,0,0],'s');
+dim(gateG,[2750,slatY(13),45],[2750,slatY(13)+50,45],'ระแนง 50',[30,0,0],'s');
+
+/* ---------- ป้ายชื่อชิ้นส่วน ---------- */
+const tags={};
+const tagAt={frame:0,slat:9,vert:3,rsup:0,rack:0,limit:1,wheel:0,rail:0,stop:1,post1:0,catch:0,post2:1,roller:0,found:2,motor:2,pinion:0,pad:0,sensor:1,lamp:0};
+const tagX={frame:800,slat:1700,rack:2300,rail:8200,found:8900};
+for(const k in CAT){const m=CAT[k].meshes[tagAt[k]]||CAT[k].meshes[0];const e=document.createElement('div');e.className='tag';e.dataset.k=k;e.textContent=CAT[k].n;
+ const o=new CSS2DObject(e);m.geometry.computeBoundingBox();const bb=m.geometry.boundingBox;o.position.set(tagX[k]!=null?tagX[k]*S-m.userData.base.x:(bb.min.x+bb.max.x)/2,bb.max.y,(bb.min.z+bb.max.z)/2);m.add(o);o.visible=false;tags[k]=o;}
+
+/* ---------- สถานะ ---------- */
+let mode='real',sel=null,hov=null,ex=0,exT=0,open=0,dir=0,spd=1,showDim=false,showLbl=false,scn=true,scnOn=null;
+const meshList=meshes.filter(m=>m.userData.cat),pickList=meshList.filter(m=>!m.userData.noPick);
+function applyMats(){
+ for(const m of meshList){const c=m.userData.cat,C=CAT[c];let mat=mode==='xray'?(C.xsolid?(m.userData.own||C.mat):C.xMat):mode==='heat'?C.hMat:(m.userData.own||C.mat);if(m.userData.keep)mat=m.userData.own;
+  if(sel&&c!==sel)mat=ghostM;m.material=mat;
+  const ln=m.userData.ln;ln.visible=mode==='xray'||c===sel||(sel&&mode!=='real');ln.material=c===sel||c===hov?lineSel:lineM;}
+ for(const k in CAT){const M=CAT[k].mat;M.emissive=M.emissive||new THREE.Color();if(k!=='lamp'){M.emissive.set(k===sel||k===hov?0xffa020:0x000000);M.emissiveIntensity=k===sel?.28:k===hov?.18:0;}}
+ ground.material.opacity=mode==='real'?.86:.55;$('#legend').style.display=mode==='heat'?'block':'none';
+ R.toneMappingExposure=mode==='heat'?.9:(scnOn?.85:1.05);
+}
+
+/* ---------- แผงรายการ ---------- */
+const hex=n=>'#'+n.toString(16).padStart(6,'0');
+$('#parts').innerHTML=`<button class="pr on" data-k="">`+`<i style="background:var(--cy)"></i><span>ทั้งหมด (ประกอบเสร็จ)</span><em>${Object.keys(CAT).length}</em></button>`+
+ GRP.map((g,gi)=>`<h3 class="hd">${g}</h3>`+(gi>=3?CFG.ITEMS.filter(i=>(i.g==='veh')===(gi===4)).map(i=>KEY(i.id)):Object.keys(CAT).filter(k=>CAT[k].g===gi)).map(k=>{const c=CAT[k],it=gi>=3?c.it:null,w=c.it?.warn;
+  return `<button class="pr" data-k="${k}"><i style="background:${hex(c.col)}"></i><span>${esc(it?it.n:c.n)}${w?` <b class="wn" title="${esc(w)}">⚠️</b>`:''}</span><em>${esc(it?`${it.q} ${it.u}`:c.q)}</em></button>`;}).join('')).join('');
+$('#parts').addEventListener('click',e=>{const b=e.target.closest('.pr');if(b)select(b.dataset.k||null,true);});
+function section(k){const C=CAT[k],p=PR[C.pr];if(!p)return'';const W=300,H=150,sc=Math.min(110/p.b,110/p.h),w=p.b*sc,h=p.h*sc,x=60,y=(H-h)/2,t=Math.max(2,p.t*sc);
+ const L8=(p.lip||0)*sc,body=p.k==='c'?`<path d="M${x} ${y}h${w}v${h}h${-L8}v${-t}h${L8-t}v${-(h-2*t)}h${-(w-2*t)}v${h-2*t}h${L8-t}v${t}h${-L8}z" fill="rgba(201,128,60,.45)" stroke="#ffb23e"/>`:p.k==='tube'?`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${t}" fill="rgba(93,220,255,.22)" stroke="#5ddcff"/><rect x="${x+t}" y="${y+t}" width="${w-2*t}" height="${h-2*t}" rx="1" fill="#071016" stroke="#5ddcff" stroke-width=".6"/>`:
+ `<path d="M${x} ${y}h${t}v${h-t}h${w-t}v${t}H${x}z" fill="rgba(93,220,255,.22)" stroke="#5ddcff"/>`;
+ return `<svg viewBox="0 0 ${W} ${H}" aria-label="หน้าตัด">${body}
+ <g stroke="#86a0ac" stroke-width=".8"><path d="M${x} ${y+h+10}h${w}M${x} ${y+h+6}v8M${x+w} ${y+h+6}v8M${x-10} ${y}v${h}M${x-14} ${y}h8M${x-14} ${y+h}h8"/></g>
+ <g fill="#e2ecf1" font-family="Chakra Petch" font-size="12"><text x="${x+w/2}" y="${y+h+24}" text-anchor="middle">${p.b}</text><text x="${x-18}" y="${y+h/2+4}" text-anchor="end">${p.h}</text>
+ <text x="${x+w+18}" y="${y+16}">หน้าตัด ${esc(p.n)}</text><text x="${x+w+18}" y="${y+34}" fill="#86a0ac">${esc(p.d)} มม.</text><text x="${x+w+18}" y="${y+56}" fill="#5ddcff">${f2(p.kgm)} กก./ม.</text><text x="${x+w+18}" y="${y+74}" fill="#86a0ac">${p.per?`ผิวทาสี ${f2(p.per)} ตร.ม./ม.`:'ผิวสำเร็จ ไม่ต้องทาสี'}</text></g></svg>`;}
+function card(){const el=$('#card');
+ if(!sel){el.innerHTML=`<h2>ภาพรวมระบบ</h2><div class="sub">ประตูเลื่อนบานเดียวบนราง ขับด้วยเฟืองสะพาน</div>
+ <dl><dt>บาน</dt><dd>5,500 × 1,300 มม. ระแนงอลูมิเนียมลายไม้พะยูงทอง 14 เส้น</dd><dt>ช่องรถผ่าน</dt><dd>5,000 มม.</dd><dt>ระยะเลื่อน</dt><dd>5,000 มม. ≈ 25 วินาที</dd><dt>น้ำหนักบาน</dt><dd>${fmt(GW)} กก. (ค่าเผื่อที่ใช้คิด) · คำนวณจากแบบ ≈${fmt(gateKg)} กก.</dd><dt>มอเตอร์</dt><dd>BSM AC 1,500 กก. (SET 2) ใช้ ${PCT}% ของพิกัด</dd><dt>แนวรั้วที่ใช้</dt><dd>10,500 มม. ลึกเข้าในบ้าน 500</dd></dl>
+ <div class="note">กดชื่อชิ้นส่วนทางซ้าย หรือคลิกที่ตัวโมเดล เพื่อดูขนาดเหล็ก ความยาวตัด และน้ำหนัก</div>`;return;}
+ const C=CAT[sel],kg=kgOf(sel),it=C.it;
+ const mm=t=>/\d/.test(t)&&!/มม|ม\.|รัศมี/.test(t)?t+' มม.':t;
+ const pr=it?(it.price?`฿${fmt(it.price)} × ${fmt(it.q)} ${esc(it.u)} = <b>฿${fmt(it.price*it.q)}</b>`:it.st==='set'?'รวมอยู่ในชุดแล้ว (ไม่ต้องซื้อแยก)':'—'):'';
+ const itH=it?`${C.fromCfg?'':'<h3 class="hd">สินค้าที่จะซื้อ</h3>'}<dl><dt>สินค้าจริง</dt><dd>${esc(it.prod)}</dd><dt>จำนวน</dt><dd>${fmt(it.q)} ${esc(it.u)}</dd><dt>ขนาด</dt><dd>${esc(mm(it.size))} (ประมาณ แก้ได้ใน config.js)</dd><dt>ราคา</dt><dd>${pr}</dd><dt>สถานะ</dt><dd><span class="st ${it.st}">${STN[it.st]}</span></dd><dt>หน้าที่</dt><dd>${esc(it.fn)}</dd><dt>ตำแหน่ง</dt><dd>${esc(it.pos)}</dd>${it.compat?`<dt>เข้ากันได้</dt><dd>${esc(it.compat)}</dd>`:''}</dl>${it.warn?`<div class="warn">⚠️ ${esc(it.warn)}</div>`:''}`:'';
+ const extra=sel==='esp32'?`<h3 class="hd">GPIO map</h3><div class="scroll"><table class="bt2">${gpioTable()}</table></div>`:sel==='board'?`<h3 class="hd">ขั้วบนบอร์ด (มองจากในบ้าน ซ้าย → ขวา)</h3><div class="small">${Object.keys(BT).join(' · ')} · โหมดรีเลย์ตอนนี้: ${CFG.RELAY_MODE==='step'?'STEP ขั้วเดียว':'OPEN / CLOSE แยก'}</div>`:'';
+ el.innerHTML=`<h2>${esc(it&&C.fromCfg?it.n:C.n)}</h2><div class="sub">${esc(GRP[C.g])} · ${esc(it&&C.fromCfg?`${fmt(it.q)} ${it.u}`:C.q)}</div>${section(sel)}
+ ${C.fromCfg?'':`<dl><dt>วัสดุ</dt><dd>${esc(C.sp)}</dd><dt>ขนาด</dt><dd>${esc(C.sz)}</dd><dt>ตำแหน่ง</dt><dd>${esc(C.pos)}</dd>${kg>0?`<dt>น้ำหนัก</dt><dd>≈ ${f1(kg)} กก.</dd>`:''}</dl>
+ <div class="note">${esc(C.nt)}</div>`}${itH}${extra}<button class="bt" id="bBack" style="margin-top:12px">กลับภาพรวม</button>`;
+ $('#bBack').onclick=()=>select(null,true);}
+
+/* ---------- กล้อง ---------- */
+const VIEWS={"iso":[[-0.2,2.15,7.6],[-3.7,0.5,0]],"in":[[-1.6,2.3,-8.8],[-3.3,0.6,0]],"ex":[[1.5,4.3,9.9],[-2.9,0.7,-0.7]],"front":[[-5.25,0.75,13.5],[-5.25,0.7,0]],"top":[[-5.25,15,0.6],[-5.25,0,0]],"side":[[5.2,0.9,1.3],[0,0.6,0]],"motor":[[-4.25,1.2,-1.75],[-5.3,0.42,-0.15]],"box":[[-5.42,1.18,-0.98],[-5.05,1,-0.235]],"sim":[[13,17,31],[5,0,-1.5]]};
+let tw=null;
+function fly(p,t,ms=900){tw={p0:cam.position.clone(),t0:ctl.target.clone(),p1:new THREE.Vector3(...p),t1:new THREE.Vector3(...t),s:performance.now(),d:ms};}
+function view(v){document.querySelectorAll('#views .bt').forEach(b=>b.classList.toggle('on',b.dataset.v===v));fly(...VIEWS[v]);}
+function focusCat(k){const b=new THREE.Box3();CAT[k].meshes.forEach(m=>b.expandByObject(m));const c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3());
+ const r=Math.max(s.length()*.62,.35),dirv=cam.position.clone().sub(ctl.target).normalize();if(dirv.y<.15)dirv.y=.25;dirv.normalize();fly(c.clone().addScaledVector(dirv,r/Math.tan(cam.fov*Math.PI/360)),c.toArray(),800);}
+function select(k,focus=false){sel=k||null;document.querySelectorAll('.pr').forEach(b=>b.classList.toggle('on',(b.dataset.k||null)===sel));
+ for(const t in tags)tags[t].element.classList.toggle('on',t===sel);applyMats();card();if(sel&&focus)focusCat(sel);if(!sel&&focus)view('iso');}
+
+/* ---------- เลือกด้วยเมาส์ ---------- */
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2(),tip=$('#tip');let down=null;
+function pickHit(e,any){const r=R.domElement.getBoundingClientRect();mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mp,cam);
+ const hs=ray.intersectObjects(pickList,false);if(any)return hs.find(h=>h.object.visible&&h.object.material!==ghostM)||null;return hs.find(h=>h.object.visible&&(!sel||h.object.userData.cat===sel||h.object.material!==ghostM)&&h.object.userData.cat!=='found'||(h.object.userData.cat==='found'&&mode!=='real'))||null;}
+function pick(e){const h=pickHit(e);return h?h.object.userData.cat:null;}
+const ptrs=new Set();let multi=false,lastTap=null;
+cv.addEventListener('pointerdown',e=>{ptrs.add(e.pointerId);if(ptrs.size>1)multi=true;down=e.button===0&&!multi?[e.clientX,e.clientY,performance.now(),e.target.closest?.('.tag')?.dataset.k]:null;hideHelp();});
+const endPtr=e=>{ptrs.delete(e.pointerId);if(!ptrs.size)setTimeout(()=>{if(!ptrs.size)multi=false;},60);};
+cv.addEventListener('pointercancel',e=>{endPtr(e);down=null;});
+cv.addEventListener('pointerup',e=>{endPtr(e);
+ if(down&&!multi&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<(e.pointerType==='touch'?12:5)&&performance.now()-down[2]<600){
+  const n=performance.now();
+  if(down[3]){const k=down[3];select(k===sel?null:k,false);lastTap=null;}
+  else if(lastTap&&n-lastTap[2]<350&&Math.hypot(e.clientX-lastTap[0],e.clientY-lastTap[1])<30){lastTap=null;zoomAt(e);}
+  else{lastTap=[e.clientX,e.clientY,n];const k=pick(e);if(k!==sel)select(k,false);else if(!k&&sel)select(null,false);}}
+ down=null;});
+/* ดับเบิลคลิก/แตะ 2 ครั้ง = ซูมเข้าหาจุดที่แตะ */
+function zoomAt(e){const h=pickHit(e,true);let p;if(h)p=h.point.clone();else{const pl=new THREE.Plane(new THREE.Vector3(0,1,0),0);p=new THREE.Vector3();if(!ray.ray.intersectPlane(pl,p))return;}
+ const off=cam.position.clone().sub(ctl.target);const d=Math.max(off.length()*.45,.5);fly(p.clone().addScaledVector(off.normalize(),d).toArray(),p.toArray(),650);}
+let lastMove=0;cv.addEventListener('pointermove',e=>{const n=performance.now();if(n-lastMove<40||e.buttons)return;lastMove=n;const k=pick(e);
+ if(k!==hov){hov=k;applyMats();}cv.style.cursor=k?'pointer':'grab';
+ if(k){const r=box.getBoundingClientRect();tip.style.display='block';tip.innerHTML=`<b>${esc(CAT[k].n)}</b>${esc(CAT[k].sp)}`;tip.style.left=Math.min(e.clientX-r.left+16,r.width-270)+'px';tip.style.top=(e.clientY-r.top+14)+'px';}else tip.style.display='none';});
+cv.addEventListener('pointerleave',()=>{tip.style.display='none';if(hov){hov=null;applyMats();}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){select(null,true);return;}
+ if(e.target.closest&&e.target.closest('input,select,textarea'))return;if(e.ctrlKey||e.metaKey||e.altKey)return;
+ const K={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',d:'right',w:'up',s:'down','+':'in','=':'in','-':'out',e:'in',q:'out'}[e.key.length>1?e.key:e.key.toLowerCase()];
+ if(K){e.preventDefault();keyHold.add(K);}else if(e.key==='Home'||e.key.toLowerCase()==='r'){view('iso');}else if(e.key.toLowerCase()==='f'&&sel)focusCat(sel);});
+addEventListener('keyup',e=>{const K={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',d:'right',w:'up',s:'down','+':'in','=':'in','-':'out',e:'in',q:'out'}[e.key.length>1?e.key:e.key.toLowerCase()];if(K)keyHold.delete(K);});
+addEventListener('blur',()=>keyHold.clear());
+
+/* ---------- ปุ่มนำทางแบบเกม (กดค้างได้) ---------- */
+const help=$('#help');setTimeout(hideHelp,9000);function hideHelp(){help.classList.add('off');}
+const keyHold=new Set(),btnHold=new Set(),sph=new THREE.Spherical(),tmpV=new THREE.Vector3();
+function orbitBy(dAz,dEl,zf){tw=null;tmpV.copy(cam.position).sub(ctl.target);sph.setFromVector3(tmpV);
+ sph.theta+=dAz;sph.phi=Math.min(ctl.maxPolarAngle,Math.max(ctl.minPolarAngle,sph.phi-dEl));sph.radius=Math.min(ctl.maxDistance,Math.max(ctl.minDistance,sph.radius*zf));
+ cam.position.copy(ctl.target).add(tmpV.setFromSpherical(sph));}
+function navStep(dt){const H=new Set([...keyHold,...btnHold]);if(!H.size)return;const r=1.3*dt,z=Math.pow(1.9,dt);
+ orbitBy((H.has('left')?-r:0)+(H.has('right')?r:0),(H.has('up')?r*.7:0)-(H.has('down')?r*.7:0),(H.has('in')?1/z:1)*(H.has('out')?z:1));}
+
+ctl.addEventListener('start',()=>{tw=null;hideHelp();});
+const TB=[new THREE.Vector3(-75,-1,-25),new THREE.Vector3(70,30,40)];
+
+/* ---------- ปุ่มควบคุม ---------- */
+const exI=$('#ex'),opI=$('#op');
+exI.oninput=()=>{exT=exI.value/100;$('#bEx').textContent=exT>.5?'ประกอบ':'แยก';};
+$('#bEx').onclick=()=>{exT=exT>.5?0:1;exI.value=exT*100;$('#bEx').textContent=exT>.5?'ประกอบ':'แยก';if(!sel)fly(...VIEWS[exT>.5?'ex':'iso']);};
+opI.oninput=()=>{dir=0;open=+opI.value;playLbl();};
+const playLbl=()=>{$('#bPlay').textContent=dir?'■ หยุด':open>D.stroke/2?'◀ ปิด':'▶ เปิด';$('#bPlay').classList.toggle('on',!!dir);};
+$('#bPlay').onclick=()=>{dir=dir?0:(open>D.stroke/2?-1:1);playLbl();};
+$('#bSpd').onclick=()=>{spd=spd===1?4:1;$('#bSpd').textContent=spd===1?'×1 จริง':'×4 เร็ว';$('#bSpd').classList.toggle('on',spd>1);};
+document.querySelectorAll('#views .bt').forEach(b=>b.onclick=()=>view(b.dataset.v));
+document.querySelectorAll('#modes .bt').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('#modes .bt').forEach(x=>x.classList.toggle('on',x===b));applyMats();});
+const tg=(id,fn)=>{const b=$(id);b.onclick=()=>{b.classList.toggle('on');fn(b.classList.contains('on'));};};
+tg('#tDim',v=>{showDim=v;});tg('#tScene',v=>{scn=v;});
+$('#bShot').onclick=()=>{const w=box.clientWidth,h=box.clientHeight,sc=2;R.setPixelRatio(Math.min(devicePixelRatio,2)*1.5);R.setSize(w,h);cam.clearViewOffset();cam.updateProjectionMatrix();R.render(scene,cam);const url=R.domElement.toDataURL('image/png');R.setPixelRatio(Math.min(devicePixelRatio,2));size();$('#shotImg').src=url;$('#shotbox').classList.add('on');};
+$('#shotX').onclick=()=>$('#shotbox').classList.remove('on');$('#shotbox').onclick=e=>{if(e.target.id==='shotbox')$('#shotbox').classList.remove('on');};tg('#tPan',v=>{$('#stage').classList.toggle('nop',v);size();});tg('#tLbl',v=>{showLbl=v;});tg('#tBeam',v=>{showBeam=v;});tg('#tRot',v=>{ctl.autoRotate=v;});
+$('#fin').onchange=e=>{const M=CAT.slat.mat;M.map=null;const v=e.target.value;if(WOODS[v]){M.map=wood(v);M.color.set(0xffffff);M.metalness=.12;M.roughness=.5;M.needsUpdate=true;return;}
+ if(v==='w'){M.map=WOOD;M.color.set(0xffffff);M.metalness=.05;M.roughness=.62;}else if(v==='b'){M.color.set(0x16191b);M.metalness=.3;M.roughness=.85;}else if(v==='s'){M.color.set(0xb3bbc1);M.metalness=.85;M.roughness=.32;}else{M.color.set(CAT.slat.col);M.metalness=.6;M.roughness=.42;}M.needsUpdate=true;};
+
+/* ---------- ตัวเลขหัวจอ ---------- */
+$('#kp').innerHTML=[['บาน','5,500 × 1,300'],['ช่องรถผ่าน','5,000'],['น้ำหนักบาน',`${fmt(GW)} กก.`],['มอเตอร์',`BSM 1,500 กก. · ใช้ ${PCT}%`]].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('');
+$('#gk2').textContent=fmt(gateKg);$('#gk3').textContent=PCT;
+const ro=$('#ro');
+
+/* ---------- วนเฟรม ---------- */
+function size(){window.__rq=performance.now();const w=box.clientWidth,h=box.clientHeight;cam.fov=w/h<1.3?2*Math.atan(Math.tan(17*Math.PI/180)*1.3/(w/h))*180/Math.PI:34;R.setSize(w,h);L2.setSize(w,h);cam.aspect=w/h;
+ const st=$('#stage'),side=innerWidth>900&&!st.classList.contains('nop')&&!st.classList.contains('imm');const l=side?$('#parts').getBoundingClientRect().right:0,r=side?w-$(st.classList.contains('simon')?'#sim':'#card').getBoundingClientRect().left:0;
+ const off=side?(r-l)/2:0;if(off)cam.setViewOffset(w,h,off,-20,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix();}
+new ResizeObserver(size).observe(box);size();
+cam.position.set(...VIEWS.iso[0]);ctl.target.set(...VIEWS.iso[1]);
+/* ค่าเริ่มต้นจาก ?query (ใช้ทดสอบ/ลิงก์ตรง) */
+{const Q=new URLSearchParams(location.search);if(Q.has('view')){const v=VIEWS[Q.get('view')];if(v){cam.position.set(...v[0]);ctl.target.set(...v[1]);}}
+ if(Q.has('ex')){exT=ex=+Q.get('ex');exI.value=exT*100;}if(Q.has('open')){open=+Q.get('open');opI.value=open;}
+ if(Q.has('mode')){const b=document.querySelector('#modes [data-m="'+Q.get('mode')+'"]');if(b)b.click();}
+ if(Q.has('sel')&&CAT[Q.get('sel')])select(Q.get('sel'),Q.has('focus'));if(Q.has('lbl'))$('#tLbl').click();if(Q.has('beam'))$('#tBeam').click();}
+/* ================= จำลองสถานการณ์: state machine แบบเดียวกับที่จะเขียนลงเฟิร์มแวร์ ================= */
+const SIM={on:false,run:false,t:0,spd:6,n:0,gen:null,wait:null,veh:'vios',power:true,log:[],pass:0,fail:0,cmds:[],rej:0,dirty:true};
+let srs=1;const srnd=()=>(srs=(srs*16807)%2147483647)/2147483647;
+const gauss=()=>{let u=0;while(!u)u=srnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*srnd());};
+const RS=CFG.RSSI,rssiAt=d=>RS.tx1m-10*RS.n*Math.log10(Math.max(d,.3)),distOf=r=>Math.pow(10,(RS.tx1m-r)/(10*RS.n));
+const R_OPEN=rssiAt(CFG.OPEN_R/1000),OPEN_M=CFG.OPEN_R/1000,LOST_M=CFG.LOST_R/1000;
+const posClosed=()=>open<=10,posOpen=()=>open>=D.stroke-10;
+const KEYS={vios:'K-vios-7f3a91',dmax:'K-dmax-19c2e0',moto:'K-moto-55e1b4'};
+/* แทน HMAC-SHA256 ของเฟิร์มแวร์จริงด้วยแฮชย่อ (หลักการเดียวกัน: ไม่มีกุญแจ = สร้างรหัสที่ถูกไม่ได้) */
+function mac(key,id,ctr){let h1=0x811c9dc5,h2=0x1b873593;const s=key+'|'+id+'|'+ctr;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,16777619)>>>0;h2=Math.imul(h2^c,2246822507)>>>0;h2=(h2^(h2>>>13))>>>0;}
+ return h1.toString(16).padStart(8,'0')+h2.toString(16).padStart(8,'0').slice(0,4);}
+function slog(src,msg,cls=''){SIM.log.push({t:SIM.t,src,msg,cls});if(SIM.log.length>500)SIM.log.shift();SIM.dirty=true;}
+function expect(c,msg){slog('ตรวจ',(c?'✅ ':'❌ ')+msg,c?'ok':'bad');if(c)SIM.pass++;else SIM.fail++;}
+const vdist=v=>{v.G.updateMatrix();return v.bl.clone().applyMatrix4(v.G.matrix).distanceTo(ANT);};
+
+/* ---- บอร์ด BSM (ทำงานเองโดยไม่ขึ้นกับ ESP32) ---- */
+const BRD={st:'stop'};
+function brdIn(cmd,src){if(!SIM.power)return;
+ if(cmd==='STEP'){cmd=BRD.st!=='stop'?'STOP':(open<=10?'OPEN':'CLOSE');}
+ if(cmd==='OPEN'&&!posOpen()){BRD.st='open';slog('บอร์ด BSM',`รับ ${src} → เดินมอเตอร์เปิดบาน`);}
+ else if(cmd==='CLOSE'&&!posClosed()){BRD.st='close';slog('บอร์ด BSM',`รับ ${src} → เดินมอเตอร์ปิดบาน`);}
+ else if(cmd==='STOP'){BRD.st='stop';slog('บอร์ด BSM',`รับ ${src} → หยุด`);}
+ else slog('บอร์ด BSM',`รับ ${src} แต่บานอยู่ตำแหน่งนั้นแล้ว ไม่ทำอะไร`);}
+function obstacles(){const o=[];for(const v of Object.values(VEH))o.push({x:v.G.position.x,z:v.G.position.z,yaw:v.G.rotation.y,L:v.L,W:v.W});
+ for(const p of [PED,ATK])if(p.G.visible)o.push({x:p.G.position.x,z:p.G.position.z,yaw:0,L:.45,W:.45});return o;}
+function beamBlocked(){const z=-CFG.PHOTOCELL.inset*S;for(const b of obstacles()){const c=Math.cos(b.yaw),s=Math.sin(b.yaw);
+  for(let x=-.03;x<=4.95;x+=.04){const dx=x-b.x,dz=z-b.z,lx=c*dx-s*dz,lz=s*dx+c*dz;if(Math.abs(lx)<=b.L/2&&Math.abs(lz)<=b.W/2)return true;}}return false;}
+function brdTick(dt){if(!SIM.power){BRD.st='stop';return;}
+ if(BRD.st==='open'){open=Math.min(D.stroke,open+CFG.GATE_SPEED*dt);if(open>=D.stroke){BRD.st='stop';slog('บอร์ด BSM','ถึงลิมิตเปิดสุด หยุดมอเตอร์');}}
+ else if(BRD.st==='close'){if(beamBlocked()){BRD.st='open';SIM.rev=(SIM.rev||0)+1;slog('บอร์ด BSM','ลำแสงกันหนีบถูกบังขณะปิด → หยุดทันทีแล้วถอยกลับเปิดเอง (ESP32 ไม่เกี่ยว)','bad');return;}
+  open=Math.max(0,open-CFG.GATE_SPEED*dt);if(open<=0){BRD.st='stop';slog('บอร์ด BSM','ถึงลิมิตปิดสนิท หยุดมอเตอร์');}}}
+
+/* ---- ESP32 ---- */
+const ESP={on:true,boot:-999,rec:{},flash:{},cmd:null,cmdT:-99,retryT:null,retries:0,relay:[0,0],rejT:{}};
+function recOf(id){return ESP.rec[id]||(ESP.rec[id]={st:'AWAY',lastT:-1e9,ema:null,hist:[],timer:0,still:0,lastCtr:ESP.flash[id]||0,dEst:99,why:''});}
+function slope(r){const h=r.hist;if(h.length<4)return NaN;const n=h.length;let mt=0,mr=0;for(const [t,v] of h){mt+=t;mr+=v;}mt/=n;mr/=n;let a=0,b=0;for(const [t,v] of h){a+=(t-mt)*(v-mr);b+=(t-mt)**2;}return b>0?a/b:NaN;}
+function pulse(cmd,why){if(SIM.t-ESP.boot<CFG.BOOT_GUARD_S){slog('ESP32',`${why} แต่ยังอยู่ในช่วงกันบูต ${CFG.BOOT_GUARD_S} วิ → ไม่สั่ง`);return;}
+ const step=CFG.RELAY_MODE==='step',ch=step?0:(cmd==='OPEN'?0:1);ESP.relay[ch]=CFG.RELAY_PULSE_MS/1000;ESP.cmd=cmd;ESP.cmdT=SIM.t;SIM.cmds.push([SIM.t,cmd]);
+ slog('ESP32',`${why} → สั่ง${cmd==='OPEN'?'เปิด':'ปิด'}: GPIO${ch?26:25} HIGH ${CFG.RELAY_PULSE_MS} ms → รีเลย์ IN${ch+1}${step?' → ขั้ว STEP':` → ขั้ว ${cmd}`}`,'cmd');
+ brdIn(step?'STEP':cmd,`หน้าสัมผัสรีเลย์ (${step?'STEP':cmd})`);}
+function rej(id,msg){SIM.rej++;const k=id+msg.slice(0,12);if((ESP.rejT[k]??-9)>SIM.t-.5)return;ESP.rejT[k]=SIM.t;slog('ESP32',msg,'bad');}
+function airTx(pkt,p){if(!ESP.on||!SIM.power)return;const d=p.distanceTo(ANT);if(d>LOST_M*(1+.02*gauss()))return;espRx(pkt,rssiAt(d)+RS.noise*gauss());}
+function espRx(pkt,rssi){const id=pkt.id;if(!KEYS[id])return;const r=recOf(id);
+ if(mac(KEYS[id],id,pkt.ctr)!==pkt.mac){rej(id,`ได้แพ็กเก็ตอ้างชื่อ ${NAME(id)} ตัวนับ ${pkt.ctr} แต่ HMAC ไม่ตรง = ปลอม → ทิ้ง`);return;}
+ if(pkt.ctr<=r.lastCtr){rej(id,`ได้แพ็กเก็ต ${NAME(id)} ตัวนับ ${pkt.ctr} ≤ ครั้งล่าสุด ${r.lastCtr} = อัดซ้ำ (replay) → ทิ้ง`);return;}
+ r.lastCtr=ESP.flash[id]=pkt.ctr;const first=SIM.t-r.lastT>=CFG.LOST_TIMEOUT_S;r.lastT=SIM.t;
+ if(first){r.hist=[];r.ema=rssi;}else r.ema=r.ema*.5+rssi*.5;
+ r.hist.push([SIM.t,rssi]);while(r.hist.length&&SIM.t-r.hist[0][0]>4)r.hist.shift();r.dEst=distOf(r.ema);
+ if(!first)return;
+ if(r.st==='WAIT_CLOSE'&&r.why==='lost'){r.st='HOME';slog('ESP32',`สัญญาณ ${NAME(id)} กลับมา (ติดเครื่องอีกครั้ง) → ยกเลิกการนับปิด`);return;}
+ if(r.st!=='AWAY')return;
+ r.st='NEW';r.newT=SIM.t;}
+function espTick(dt){ESP.relay=ESP.relay.map(x=>Math.max(0,x-dt));if(!ESP.on||!SIM.power)return;
+ if(ESP.cmd==='CLOSE'&&posClosed())ESP.cmd=null;
+ for(const [id,r] of Object.entries(ESP.rec)){const seen=SIM.t-r.lastT<CFG.LOST_TIMEOUT_S,sl=slope(r);
+  if(r.st==='NEW'){if(!seen){r.st='AWAY';continue;}if(SIM.t-r.newT<1)continue;const rh=rssiAt(OPEN_M*.7);
+   if(r.ema>=rh){r.st='HOME';slog('ESP32',`เห็น ${NAME(id)} ครั้งแรกก็แรงแล้ว (เฉลี่ย 1 วิแรก ${r.ema.toFixed(0)} dBm ≈ ${r.dEst.toFixed(1)} ม.) = รถเริ่มจากในบ้าน → ไม่เปิดเอง`);}
+   else{r.st='APPROACH';r.flat=false;slog('ESP32',`เห็น ${NAME(id)} ครั้งแรก (เฉลี่ย 1 วิแรก ${r.ema.toFixed(0)} dBm ≈ ${r.dEst.toFixed(0)} ม. ยังไกล) → เฝ้าดูว่าสัญญาณแรงขึ้นไหม`);}continue;}
+  if(r.st==='APPROACH'){
+   if(!seen){r.st='AWAY';slog('ESP32',`${NAME(id)} หายไปก่อนถึงวงเปิด → ไม่ทำอะไร`);continue;}
+   if(r.ema>=R_OPEN){if(sl>RS.rise){r.st='ENTERING';r.still=0;SIM.openD=SIM.openD??vdist(VEH[id]);
+     if(posOpen())slog('ESP32',`${NAME(id)} เข้าวงแล้ว แต่บานเปิดสุดอยู่แล้ว → ไม่ต้องสั่ง`);
+     else pulse('OPEN',`${NAME(id)} เพิ่งเห็นและสัญญาณแรงขึ้น +${sl.toFixed(1)} dB/วิ จนเข้าวง ${OPEN_M} ม. (${r.ema.toFixed(0)} dBm ≈ ${r.dEst.toFixed(1)} ม.)`);}
+    else if(!r.flat){r.flat=true;slog('ESP32',`${NAME(id)} อยู่ในวงแต่สัญญาณไม่ได้แรงขึ้น → ยังไม่เปิด`);}}}
+  else if(r.st==='ENTERING'){
+   if(!seen){r.st='WAIT_CLOSE';r.timer=0;r.why='lost';slog('ESP32',`สัญญาณ ${NAME(id)} หายไป ${CFG.LOST_TIMEOUT_S} วิ (ดับเครื่อง USB ตัดไฟ) ล่าสุดห่าง ≈${r.dEst.toFixed(1)} ม. → นับถอยหลัง ${CFG.CLOSE_DELAY_S} วิ ก่อนสั่งปิด`);continue;}
+   if(posOpen()&&Math.abs(sl)<RS.still&&r.dEst<OPEN_M/2)r.still+=dt;else r.still=Math.max(0,r.still-dt*.5);
+   if(r.still>=5){r.st='WAIT_CLOSE';r.timer=0;r.why='still';slog('ESP32',`${NAME(id)} จอดนิ่งแล้ว สัญญาณยังอยู่ (USB จ่ายไฟตลอด) → นับถอยหลัง ${CFG.CLOSE_DELAY_S} วิ ก่อนสั่งปิด`);}}
+  else if(r.st==='WAIT_CLOSE'){r.timer+=dt;
+   if(r.timer>=CFG.CLOSE_DELAY_S){if(posOpen())pulse('CLOSE',`ครบ ${CFG.CLOSE_DELAY_S} วิ และเซนเซอร์เปิดสุด (GPIO33) ยัง active`);else slog('ESP32','ครบเวลา แต่บานไม่ได้เปิดสุด (GPIO33 ไม่ active) → ไม่สั่ง');
+    r.st=seen?'HOME':'AWAY';if(seen)slog('ESP32',`${NAME(id)} ยังส่งสัญญาณอยู่ → ตั้งสถานะ "อยู่บ้าน" จะไม่เปิดซ้ำ`);}}
+  else if(r.st==='HOME'&&!seen){
+   if(r.dEst>OPEN_M*.6){slog('ESP32',`${NAME(id)} ออกพ้นวงหลุดสัญญาณแล้ว (หายที่ ≈${r.dEst.toFixed(0)} ม.)`);if(posOpen())pulse('CLOSE','รถออกไปแล้ว และบานยังเปิดสุด (GPIO33)');else slog('ESP32','บานไม่ได้เปิดสุด → ไม่สั่ง');}
+   else slog('ESP32',`${NAME(id)} ดับเครื่องในบ้าน → ไม่ต้องทำอะไร`);r.st='AWAY';}}
+ if(ESP.cmd==='CLOSE'&&SIM.t-ESP.cmdT>3&&posOpen()&&BRD.st==='stop'&&ESP.retryT==null&&ESP.retries<3){ESP.retryT=SIM.t+CFG.CLOSE_DELAY_S;slog('ESP32',`สั่งปิดไปแล้วแต่บานกลับมาเปิดสุด (บอร์ดถอยเพราะมีสิ่งกีดขวาง) → รอ ${CFG.CLOSE_DELAY_S} วิ แล้วลองปิดใหม่`);}
+ if(ESP.retryT!=null&&SIM.t>=ESP.retryT){ESP.retryT=null;if(posOpen()){ESP.retries++;pulse('CLOSE',`ลองปิดใหม่ครั้งที่ ${ESP.retries} (ทางโล่งแล้วหรือไม่ บอร์ดจะเช็กลำแสงเอง)`);}}}
+function powerOff(){SIM.power=false;ESP.on=false;BRD.st='stop';ESP.relay=[0,0];slog('ไฟบ้าน','ไฟดับ ทั้งบอร์ดและ ESP32 หยุดทำงาน บานค้างอยู่ที่เดิม','bad');}
+function powerOn(){SIM.power=true;slog('ไฟบ้าน','ไฟกลับมา');slog('บอร์ด BSM','บูตแล้ว รอคำสั่ง ไม่เดินมอเตอร์เอง');
+ ESP.on=true;ESP.boot=SIM.t;ESP.rec={};ESP.cmd=null;ESP.retryT=null;
+ slog('ESP32','บูต: GPIO25/26 เริ่มเป็น LOW (ไม่ได้ใช้ขาที่กระตุกตอนบูต 0, 2, 5, 12, 15, 1, 3)');
+ slog('ESP32','รีเลย์ตั้งจัมเปอร์ H → ขาเป็น LOW = รีเลย์ไม่ทำงาน หน้าสัมผัสไม่ปิด');
+ slog('ESP32',`โหลดตัวนับล่าสุดจากหน่วยความจำถาวร · ห้ามสั่งงาน ${CFG.BOOT_GUARD_S} วิแรก · ทุกคันเริ่มที่สถานะ "ไม่เห็น"`);}
+
+/* ---- รถวิ่งตามเส้นทาง ---- */
+function mkPath(pts){return new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(p[0],0,p[1])),false,'centripetal',.5);}
+function placeV(v){const u=Math.min(1,v.s/v.len),P=v.path.getPointAt(u),T=v.path.getTangentAt(u);if(v.rev)T.negate();v.G.position.set(P.x,0,P.z);v.G.rotation.y=Math.atan2(-T.z,T.x);}
+function drive(v,legs){v.queue=legs.slice(1);const [pts,rev,vmax]=legs[0];v.path=mkPath(pts);v.len=v.path.getLength();v.s=0;v.rev=!!rev;v.vmax=vmax||8;v.v=v.v||0;v.moving=true;v.done=false;v.waitLog=false;placeV(v);}
+function inGate(p){return p.z>-.9&&p.z<.9&&p.x>-.3&&p.x<5.3;}
+function vehTick(v,dt){if(!v.moving)return;const u=Math.min(1,v.s/v.len),P=v.path.getPointAt(u),T=v.path.getTangentAt(u);
+ const onRoad=Math.abs(P.z-CFG.ROAD.lane/1000)<.5&&(P.x<-10||P.x>14);let tgt=v.rev?1.8:(onRoad?v.vmax:3);tgt=Math.min(tgt,Math.sqrt(4*(v.len-v.s))+.3);
+ v.v+=Math.max(-4*dt,Math.min(3*dt,tgt-v.v));const ns=Math.min(v.len,v.s+v.v*dt),u2=ns/v.len;
+ const lead0=P.clone().addScaledVector(T,v.L/2+.05),P2=v.path.getPointAt(u2),T2=v.path.getTangentAt(u2),lead=P2.clone().addScaledVector(T2,v.L/2+.05);
+ if(!posOpen()&&inGate(lead)&&!inGate(lead0)){v.v=0;if(!v.waitLog){v.waitLog=true;slog('รถ',`${NAME(v.id)} รอหน้าประตูจนบานเปิดสุด`);}return;}
+ v.s=ns;placeV(v);if(v.s>=v.len-1e-4){if(v.queue.length){const q=v.queue;drive(v,q);}else{v.moving=false;v.done=true;v.v=0;}}}
+const LANE=CFG.ROAD.lane/1000;
+const entryPts=(v,x0=CFG.ROAD.from/1000)=>{const [px,pz]=v.park;return [[x0,LANE],[-8,LANE],[-1.5,LANE-.1],[1.6,4.6],[2.5,3.2],[2.5,1.0],[2.5,-2.5],[(2.5+px)/2,-4.2],[px,-5.6],[px,pz]];};
+const exitLegs=v=>{const [px,pz]=v.park;return [[[[px,pz],[px,-5.6],[(2.5+px)/2,-4.2],[2.5,-2.5],[2.5,1.0],[2.4,3.0],[1.0,4.9],[-1.5,LANE]],true],[[[-1.5,LANE],[8,LANE],[CFG.ROAD.to/1000,LANE]],false,8]];};
+function personTick(dt){for(const p of [PED,ATK]){if(!p.G.visible||!p.tgt)continue;const d=p.tgt.clone().sub(p.G.position);d.y=0;const L=d.length();if(L<.02){p.tgt=null;continue;}p.G.position.addScaledVector(d,Math.min(1,p.spd*dt/L));}}
+function bleTick(dt){const step=RS.advMs/1000;for(const v of Object.values(VEH)){const b=v.bc;if(!b.on)continue;b.acc+=dt;
+ while(b.acc>=step){b.acc-=step;b.ctr++;v.G.updateMatrix();airTx({id:v.id,ctr:b.ctr,mac:mac(KEYS[v.id],v.id,b.ctr)},v.bl.clone().applyMatrix4(v.G.matrix));}}}
+
+/* ---- ตัวเดินสถานการณ์ ---- */
+const WT=s=>({t:SIM.t+s}),UN=(fn,max=180)=>({fn,until:SIM.t+max});
+const carPick=()=>SIM.veh==='moto'?'vios':SIM.veh;
+function seedHome(id){const v=VEH[id],r=recOf(id);r.st='HOME';r.lastT=SIM.t;r.ema=rssiAt(vdist(v));r.dEst=distOf(r.ema);r.lastCtr=ESP.flash[id]=v.bc.ctr;}
+function simReset(n){srs=1000+n*97;Object.assign(SIM,{t:0,log:[],pass:0,fail:0,cmds:[],rej:0,rev:0,power:true,openD:null,dirty:true});
+ Object.assign(ESP,{on:true,boot:-999,rec:{},flash:{},cmd:null,cmdT:-99,retryT:null,retries:0,relay:[0,0],rejT:{}});BRD.st='stop';open=0;dir=0;
+ for(const v of Object.values(VEH)){parkV(v);v.v=0;v.done=false;v.bc.on=!v.c.usbOff;v.bc.acc=0;ESP.flash[v.id]=v.bc.ctr;}
+ for(const p of [PED,ATK]){p.G.visible=false;p.tgt=null;}
+ for(const v of Object.values(VEH))if(v.bc.on)seedHome(v.id);}
+const SCN=[
+ {t:'รถกลับบ้าน',f:function*(){const v=VEH[SIM.veh];v.bc.on=true;delete ESP.rec[v.id];drive(v,[[entryPts(v),false,8]]);
+  slog('จำลอง',`${NAME(v.id)} อยู่ห่างเสาอากาศ ≈${vdist(v).toFixed(0)} ม. กำลังขับกลับบ้าน (ติดเครื่อง บีคอนส่งสัญญาณ)`);
+  yield UN(()=>SIM.cmds.length>0,90);const d=SIM.openD??vdist(v);
+  expect(SIM.cmds[0]?.[1]==='OPEN'&&d<=OPEN_M+3&&d>=OPEN_M-6,`สั่งเปิดตอนรถห่างเสาอากาศจริง ${d.toFixed(1)} ม. (วงเปิด ${OPEN_M} ม. คลาดได้ตามสัญญาณ)`);
+  yield UN(()=>v.done,150);expect(v.done,'รถผ่านประตูเข้าจอดถึงที่');expect(SIM.cmds.filter(c=>c[1]==='OPEN').length===1&&!SIM.cmds.some(c=>c[1]==='CLOSE'),'สั่งเปิดครั้งเดียว ไม่มีคำสั่งปิดใส่รถ');}},
+ {t:'ดับรถในบ้าน',f:function*(){const v=VEH[carPick()];if(SIM.veh==='moto')slog('จำลอง','มอเตอร์ไซค์คันนี้ USB ไม่ตัดไฟ ใช้ Vios แทน (มอเตอร์ไซค์ดูสถานการณ์ 6)');
+  open=D.stroke;v.bc.on=true;seedHome(v.id);recOf(v.id).st='ENTERING';slog('จำลอง',`${NAME(v.id)} เพิ่งเข้าจอด บานยังเปิดสุด`);
+  yield WT(2);v.bc.on=false;const t0=SIM.t;slog('รถ','ดับเครื่อง → พอร์ต USB ตัดไฟ บีคอนดับ');
+  yield UN(()=>SIM.cmds.some(c=>c[1]==='CLOSE'),80);const dt=SIM.t-t0,want=CFG.LOST_TIMEOUT_S+CFG.CLOSE_DELAY_S;
+  expect(Math.abs(dt-want)<1.5,`สั่งปิดหลังดับเครื่อง ${dt.toFixed(1)} วิ (หายสัญญาณ ${CFG.LOST_TIMEOUT_S} + รอ ${CFG.CLOSE_DELAY_S} = ${want})`);
+  yield UN(posClosed,40);expect(posClosed(),'บานปิดสนิท');}},
+ {t:'ขับรถออก',f:function*(){const v=VEH[carPick()];v.bc.on=false;delete ESP.rec[v.id];
+  yield WT(2);v.bc.on=true;slog('รถ',`สตาร์ท ${NAME(v.id)} ในบ้าน → USB จ่ายไฟ บีคอนเริ่มส่ง`);
+  yield WT(10);expect(!SIM.cmds.length&&posClosed(),'สัญญาณโผล่มาแรงทันที → ESP32 ไม่เปิดเอง');
+  slog('ผู้ใช้','กดรีโมทปุ่มเปิด (ส่งตรงเข้าบอร์ด ไม่ผ่าน ESP32 · จะใช้มือถือหรือสวิตช์ผนังก็ได้)');brdIn('OPEN','รีโมท');
+  yield UN(posOpen,40);slog('รถ',`${NAME(v.id)} ถอยออกแล้ววิ่งออกถนน`);drive(v,exitLegs(v));
+  yield UN(()=>SIM.cmds.some(c=>c[1]==='CLOSE'),150);const d=vdist(v);expect(d>=OPEN_M,`สั่งปิดหลังรถออกพ้นวง (ตอนนี้ห่าง ≈${d.toFixed(0)} ม.)`);
+  yield UN(posClosed,40);expect(posClosed(),'บานปิดสนิท');}},
+ {t:'มีสิ่งกีดขวาง',f:function*(){const v=VEH[carPick()];open=D.stroke;const r=recOf(v.id);r.st='WAIT_CLOSE';r.why='lost';r.timer=CFG.CLOSE_DELAY_S-3;r.lastT=-99;
+  slog('จำลอง','บานเปิดสุด รถจอดแล้ว ESP32 กำลังนับถอยหลังปิด (เร่งเวลามาเหลือ 3 วิ)');
+  yield UN(()=>BRD.st==='close',10);yield UN(()=>open<3300,40);
+  PED.G.position.set(1.6,0,-2.4);PED.G.visible=true;PED.tgt=new THREE.Vector3(1.6,0,-.15);slog('คน','เดินเข้ามาในช่องประตู ตัดลำแสงกันหนีบ');const c0=SIM.cmds.length;
+  yield UN(()=>BRD.st==='open',15);expect(SIM.cmds.length===c0&&SIM.rev>0,'บอร์ดหยุดแล้วถอยกลับเอง ESP32 ไม่ได้ส่งคำสั่ง');
+  yield WT(4);PED.tgt=new THREE.Vector3(1.6,0,-3.2);slog('คน','เดินออกจากช่องประตู');
+  yield UN(posClosed,120);expect(posClosed(),'ESP32 ลองปิดใหม่ตอนทางโล่ง บานปิดสนิท');}},
+ {t:'ไฟดับแล้วไฟกลับ',f:function*(){slog('จำลอง','บานปิดอยู่ มอเตอร์ไซค์ไฟฟ้าจอดในบ้าน บีคอนส่งตลอด');
+  yield WT(3);powerOff();const o0=open;yield WT(5);powerOn();const c0=SIM.cmds.length;
+  yield WT(25);expect(SIM.cmds.length===c0,'หลังบูต ESP32 ไม่ส่งคำสั่งใด ๆ');expect(Math.abs(open-o0)<1&&BRD.st==='stop','บานอยู่นิ่ง ไม่ขยับเอง');
+  expect(recOf('moto').st==='HOME','เห็นมอเตอร์ไซค์ครั้งแรกหลังบูตก็แรงแล้ว → ถือว่าอยู่บ้าน ไม่เปิด');}},
+ {t:'มอเตอร์ไซค์ USB ตลอด',f:function*(){const v=VEH.moto;delete ESP.rec.moto;v.bc.on=true;drive(v,[[entryPts(v),false,8]]);
+  slog('จำลอง','มอเตอร์ไซค์ไฟฟ้ากลับบ้าน · พอร์ต USB จ่ายไฟตลอด บีคอนไม่ดับแม้จอด');
+  yield UN(()=>v.done,150);expect(SIM.cmds.filter(c=>c[1]==='OPEN').length===1,'เปิดครั้งเดียวตอนมาถึง');
+  yield UN(()=>SIM.cmds.some(c=>c[1]==='CLOSE'),90);expect(SIM.t-recOf('moto').lastT<1,'สั่งปิดตามรอบปกติ ทั้งที่บีคอนยังส่งอยู่');
+  yield UN(posClosed,40);const c0=SIM.cmds.length;yield WT(25);expect(SIM.cmds.length===c0&&posClosed(),'บีคอนยังอยู่แต่ประตูไม่เปิดซ้ำ');}},
+ {t:'บีคอนปลอม / อัดซ้ำ',f:function*(){const v=VEH[carPick()];v.bc.on=false;delete ESP.rec[v.id];recOf(v.id).lastCtr=ESP.flash[v.id]=v.bc.ctr;
+  const old=v.bc.ctr-37,cap={id:v.id,ctr:old,mac:mac(KEYS[v.id],v.id,old)},AP=new THREE.Vector3(1.2,1.2,2.4);
+  ATK.G.position.set(1.2,0,2.4);ATK.G.visible=true;slog('จำลอง',`มีคนยืนหน้าประตูพร้อมเครื่องส่ง BLE ที่อัดสัญญาณ ${NAME(v.id)} ไว้เมื่อวาน (ตัวนับ ${old})`);
+  yield WT(2);for(let i=0;i<3;i++){slog('ผู้บุกรุก',`ส่งแพ็กเก็ตที่อัดไว้ซ้ำ (ครั้งที่ ${i+1})`);airTx(cap,AP);yield WT(1);}
+  slog('ผู้บุกรุก','ลองแก้ตัวนับให้มากกว่าเดิม แต่ไม่มีกุญแจลับ จึงสร้าง HMAC ที่ถูกไม่ได้');airTx({id:v.id,ctr:v.bc.ctr+500,mac:'deadbeef0000'},AP);yield WT(1);
+  expect(SIM.rej>=4&&!SIM.cmds.length&&posClosed(),`ปฏิเสธแพ็กเก็ตอัดซ้ำและปลอมทั้งหมด ${SIM.rej} ครั้ง ประตูไม่เปิด`);
+  yield WT(2);ATK.tgt=new THREE.Vector3(-6,0,2.4);slog('จำลอง',`${NAME(v.id)} ตัวจริงกลับบ้าน ตัวนับเดินต่อจาก ${v.bc.ctr}`);v.bc.on=true;drive(v,[[entryPts(v,-40),false,8]]);
+  yield UN(()=>SIM.cmds.some(c=>c[1]==='OPEN'),60);expect(SIM.cmds.some(c=>c[1]==='OPEN'),'รถตัวจริง (ตัวนับมากกว่าเดิม + HMAC ถูก) → เปิดได้');
+  yield UN(()=>v.done,90);}}
+];
+function stepGen(){let guard=0;while(SIM.gen&&guard++<50){const w=SIM.wait;if(w){if(w.t!=null&&SIM.t<w.t)return;if(w.fn&&!w.fn()){if(SIM.t<w.until)return;slog('จำลอง','หมดเวลารอ','bad');}}
+ const r=SIM.gen.next();if(r.done){SIM.gen=null;SIM.wait=null;SIM.run=false;slog('จำลอง',`จบสถานการณ์ · ผ่าน ${SIM.pass} · ไม่ผ่าน ${SIM.fail}`,SIM.fail?'bad':'ok');return;}SIM.wait=r.value||null;}}
+function simStep(dt){SIM.t+=dt;for(const v of Object.values(VEH))vehTick(v,dt);personTick(dt);bleTick(dt);espTick(dt);brdTick(dt);dir=BRD.st==='open'?1:BRD.st==='close'?-1:0;stepGen();}
+function simStart(n){SIM.n=n;simReset(n);SIM.on=true;SIM.run=true;SIM.gen=SCN[n-1].f();SIM.wait=null;slog('จำลอง',`สถานการณ์ ${n}: ${SCN[n-1].t}`,'h');stepGen();simUI(true);}
+function simStop(){SIM.on=false;SIM.run=false;SIM.gen=null;for(const v of Object.values(VEH))parkV(v);PED.G.visible=ATK.G.visible=false;BRD.st='stop';dir=0;simUI(false);}
+window.__gate={run(n,veh){if(veh)SIM.veh=veh;simStart(n);let k=0;while(SIM.gen&&k++<40000)simStep(.05);const r={pass:SIM.pass,fail:SIM.fail,t:+SIM.t.toFixed(1),log:SIM.log.map(l=>`${l.t.toFixed(1)} [${l.src}] ${l.msg}`)};return r;},CFG,ROUTES:()=>ROUTES,BT,CAT};
+
+applyMats();card();
+/* ================= แผงจำลอง · GPIO · เส้นทางสาย · รายการซื้อ ================= */
+const STN2={NEW:'เพิ่งเห็น (รอ 1 วิ)',AWAY:'ไม่เห็น',APPROACH:'กำลังเข้าใกล้',ENTERING:'กำลังเข้าบ้าน',WAIT_CLOSE:'นับถอยหลังปิด',HOME:'อยู่บ้าน'};
+$('#scb').innerHTML=SCN.map((s,i)=>`<button class="bt" data-s="${i+1}" title="${esc(s.t)}"><b>${i+1}</b> ${esc(s.t)}</button>`).join('');
+$('#scb').onclick=e=>{const b=e.target.closest('[data-s]');if(b)simStart(+b.dataset.s);};
+$('#simVeh').onchange=e=>{SIM.veh=e.target.value;};
+$('#simSpd').oninput=e=>{SIM.spd=+e.target.value;$('#simSpdV').textContent='×'+SIM.spd;};
+$('#simPlay').onclick=()=>{if(!SIM.gen){if(SIM.n)simStart(SIM.n);return;}SIM.run=!SIM.run;simBtns();};
+$('#simRe').onclick=()=>simStart(SIM.n||1);$('#simX').onclick=()=>{simStop();$('#tSim').classList.remove('on');};
+document.querySelectorAll('#sim [data-u]').forEach(b=>b.onclick=()=>{if(!SIM.on)return;const u=b.dataset.u,want=(posOpen()||BRD.st==='open')?'CLOSE':'OPEN';
+ if(u==='remote'){slog('ผู้ใช้',`กดรีโมท (${want==='OPEN'?'เปิด':'ปิด'}) ส่งตรงเข้าบอร์ด`);brdIn(want,'รีโมท');}
+ else if(u==='wall'){if(CFG.RXB6_ENABLED){slog('ผู้ใช้','กดสวิตช์ผนัง → RXB6 → ESP32 GPIO27');pulse(want,'รับรหัสสวิตช์ผนังที่จับคู่ไว้');}else{slog('ผู้ใช้','กดสวิตช์ผนัง 433 MHz (จับคู่กับบอร์ดแบบ EV1527)');brdIn(want,'สวิตช์ผนัง');}}
+ else{slog('ผู้ใช้','กดปุ่มในมือถือ → Wi-Fi → ESP32');pulse(want,'คำสั่งจากมือถือ');}});
+function simBtns(){$('#simPlay').textContent=SIM.gen?(SIM.run?'⏸ หยุดชั่วคราว':'▶ เล่นต่อ'):'▶ เล่นอีกครั้ง';document.querySelectorAll('#scb .bt').forEach(b=>b.classList.toggle('on',+b.dataset.s===SIM.n));}
+function simUI(on){$('#stage').classList.toggle('simon',on);$('#tSim').classList.toggle('on',on);if(on&&!simUI.flown){simUI.flown=true;fly(...VIEWS.sim,1200);}if(!on)simUI.flown=false;size();simBtns();simPanel(true);}
+function simPanel(force){if(!SIM.on)return;const bb=beamBlocked(),L=(on,t,bad)=>`<span><i class="${on?(bad?'bad':'on'):''}"></i>${t}</span>`;
+ $('#lights').innerHTML=`<div class="lg">${L(SIM.power,'ไฟบ้าน 220V')}${L(ESP.on&&SIM.power,'ESP32'+(SIM.power&&SIM.t-ESP.boot<CFG.BOOT_GUARD_S?' (กันบูต)':''))}${L(posClosed(),'GPIO32 ปิดสนิท')}${L(posOpen(),'GPIO33 เปิดสุด')}${L(ESP.relay[0]>0,'รีเลย์ IN1')}${L(ESP.relay[1]>0,'รีเลย์ IN2')}${L(bb,'ลำแสง '+(bb?'ถูกบัง':'โล่ง'),true)}${L(BRD.st!=='stop','บอร์ด '+(BRD.st==='open'?'กำลังเปิด':BRD.st==='close'?'กำลังปิด':'หยุด'))}</div>
+ <div class="small">เวลาจำลอง ${SIM.t.toFixed(1)} วิ · บาน ${fmt(open)} มม.</div>
+ <table class="bt2"><tr><th>รถ</th><th>บีคอน</th><th>สถานะ ESP32</th><th class="r">RSSI</th><th class="r">≈ระยะ</th><th class="r">จริง</th></tr>${Object.values(VEH).map(v=>{const r=ESP.rec[v.id],seen=r&&SIM.t-r.lastT<CFG.LOST_TIMEOUT_S;
+  return `<tr><td>${esc(NAME(v.id))}</td><td>${v.bc.on?'ส่ง':'ดับ'}</td><td>${r?STN2[r.st]+(r.st==='WAIT_CLOSE'?` ${Math.max(0,CFG.CLOSE_DELAY_S-r.timer).toFixed(0)} วิ`:''):'—'}</td><td class="r">${seen?r.ema.toFixed(0):'—'}</td><td class="r">${seen?r.dEst.toFixed(1):'—'}</td><td class="r">${vdist(v).toFixed(1)}</td></tr>`;}).join('')}</table>`;
+ if(SIM.dirty||force){SIM.dirty=false;const ol=$('#slog');ol.innerHTML=SIM.log.slice(-160).map(l=>`<li class="${l.cls}"><b>${l.t.toFixed(1)}</b> <em>${esc(l.src)}</em> ${esc(l.msg)}</li>`).join('');ol.scrollTop=ol.scrollHeight;simBtns();}}
+let showWire=false,showBle=false,showBeam=false;
+tg('#tWire',v=>{showWire=v;$('#stage').classList.toggle('wireon',v);});tg('#tBle',v=>{showBle=v;});
+$('#tSim').onclick=()=>{if(SIM.on){simStop();}else simStart(SIM.n||1);};
+$('#wleg').innerHTML=`<b class="hd">เลเยอร์สายไฟ</b><ul>${[[[WC.L,WC.N],'220V (L แดง / N ดำ)'],[[WC.PE],'สายดิน PE'],[[WC.V5,WC.G5],'5V (+ / GND)'],[[WC.SIG],'สัญญาณแรงดันต่ำ'],[[WC.VCT],'สาย VCT โฟโต้เซลล์'],[[WC.USB],'USB ในรถ']].map(([c,t])=>`<li>${c.map(x=>`<i style="background:${hex(x)}"></i>`).join('')}${t}</li>`).join('')}</ul><div class="small">ซูมเข้าใกล้กล่องหรือบอร์ด จะเห็นชื่อขั้วทุกขั้ว</div>`;
+
+/* ---- GPIO map + เส้นทางสาย ---- */
+function gpioRows(){const step=CFG.RELAY_MODE==='step',rx=CFG.RXB6_ENABLED;
+ return [['GPIO25','รีเลย์ IN1','OUTPUT เริ่ม LOW',step?'สั่ง STEP (เปิด/ปิด/หยุด) พัลส์ 0.5 วิ':'สั่งเปิด (OPEN) พัลส์ 0.5 วิ'],['GPIO26','รีเลย์ IN2','OUTPUT เริ่ม LOW',step?'ไม่ใช้ (บอร์ดมีแค่ STEP)':'สั่งปิด (CLOSE) พัลส์ 0.5 วิ'],
+  ['GPIO32','เซนเซอร์ปิดสนิท','INPUT_PULLUP','อีกขาลง GND · อ่านได้ LOW = ปิดสนิท'],['GPIO33','เซนเซอร์เปิดสุด','INPUT_PULLUP','อีกขาลง GND · LOW = เปิดสุด · ESP32 สั่งปิดได้เฉพาะตอนนี้'],
+  ['GPIO27','RXB6 DATA','INPUT',rx?'เปิดใช้อยู่':'ไม่ใช้ (เผื่อบอร์ดจับคู่สวิตช์ผนังไม่ได้)'],['5V · GND','PSU +VO · −VO','ไฟเลี้ยง','ใช้ร่วมกับรีเลย์ DC+ · DC−'],['U.FL','เสาอากาศ 2.4 GHz','—','สายต่อไปเสาบนหัวเสาประคอง']];}
+const gpioTable=()=>`<thead><tr><th>ขา</th><th>ต่อกับ</th><th>โหมด</th><th>หมายเหตุ</th></tr></thead><tbody>${gpioRows().map(r=>`<tr><td><b>${r[0]}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('')}</tbody>`;
+function renderElec(){$('#tGpio').innerHTML=gpioTable();
+ $('#tRoute').innerHTML=`<thead><tr><th>#</th><th>สาย</th><th>จาก</th><th>ไปที่ขั้ว</th></tr></thead><tbody>${ROUTES.map(r=>`<tr${r.off?' style="opacity:.55"':''}><td>${r.n}</td><td>${r.c.map(x=>`<i class="sw" style="background:${hex(x)}"></i>`).join('')} ${esc(r.t)}</td><td>${esc(r.f)}</td><td>${esc(r.to)}</td></tr>`).join('')}</tbody>`;}
+$('#relMode').value=CFG.RELAY_MODE;$('#rxOn').checked=!!CFG.RXB6_ENABLED;
+$('#relMode').onchange=e=>{CFG.RELAY_MODE=e.target.value;buildWires();renderElec();card();};
+$('#rxOn').onchange=e=>{CFG.RXB6_ENABLED=e.target.checked;buildWires();renderElec();card();};
+renderElec();
+
+/* ---- รายการซื้อ / ราคา ---- */
+const BKEY='gate3d.bought.v1';let bought={};try{bought=JSON.parse(localStorage.getItem(BKEY)||'{}')||{};}catch(e){bought={};}
+const saveB=()=>{try{localStorage.setItem(BKEY,JSON.stringify(bought));}catch(e){}};
+function buyTotals(){const rows=CFG.ITEMS.filter(i=>['buy','opt','set'].includes(i.st));let must=0,all=0,got=0,left=0;
+ for(const i of rows){const t=i.price*i.q;if(i.st==='buy'){must+=t;if(!bought[i.id])left+=t;}if(i.st!=='set')all+=t;if(bought[i.id])got+=t;}return {rows,must,all,got,left};}
+function renderBuy(){const T=buyTotals();
+ $('#buyStats').innerHTML=[[`฿${fmt(T.must)}`,'ยอดรวมเฉพาะรายการต้องซื้อ'],[`฿${fmt(T.all)}`,'รวมรายการไม่บังคับด้วย'],[`฿${fmt(T.got)}`,'ติ๊กว่าซื้อแล้ว'],[`฿${fmt(T.left)}`,'ต้องซื้อที่ยังเหลือ']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+ $('#tBuy').innerHTML=`<thead><tr><th>รายการ</th><th>สถานะ</th><th class="r">จำนวน</th><th class="r">ราคา/หน่วย</th><th class="r">รวม</th><th>ซื้อแล้ว</th></tr></thead><tbody>${T.rows.map(i=>{const t=i.price*i.q;
+  return `<tr class="bomr${bought[i.id]?' done':''}" data-k="${KEY(i.id)}"><td><b>${esc(i.n)}</b>${i.warn?` <span title="${esc(i.warn)}">⚠️</span>`:''}<div class="small">${esc(i.prod)}</div></td><td><span class="st ${i.st}">${STN[i.st]}</span></td><td class="r">${fmt(i.q)} ${esc(i.u)}</td><td class="r">${i.price?'฿'+fmt(i.price):'—'}</td><td class="r">${t?'฿'+fmt(t):'—'}</td><td><label class="ck"><input type="checkbox" data-id="${i.id}"${bought[i.id]?' checked':''}> ซื้อแล้ว</label></td></tr>`;}).join('')}</tbody>
+ <tfoot><tr><td colspan="4">รวมเฉพาะ "ต้องซื้อ"</td><td class="r" id="sumMust">฿${fmt(T.must)}</td><td></td></tr><tr><td colspan="4">รวมเมื่อเพิ่มรายการ "ไม่บังคับ"</td><td class="r" id="sumAll">฿${fmt(T.all)}</td><td></td></tr></tfoot>`;}
+$('#tBuy').addEventListener('change',e=>{const c=e.target.closest('input[data-id]');if(!c)return;if(c.checked)bought[c.dataset.id]=1;else delete bought[c.dataset.id];saveB();renderBuy();});
+$('#tBuy').addEventListener('click',e=>{if(e.target.closest('label.ck'))return;const tr=e.target.closest('tr.bomr');if(!tr)return;if(SIM.on){simStop();}
+ if(ex>.02){exT=0;exI.value=0;}select(tr.dataset.k,true);$('#stage').scrollIntoView({behavior:'smooth',block:'start'});});
+$('#tEx').innerHTML=`<thead><tr><th>ตัดออก ไม่ซื้อ</th><th class="r">ราคา</th><th>เหตุผล</th></tr></thead><tbody>${CFG.EXCLUDED.map(x=>`<tr><td><s>${esc(x.n)}</s></td><td class="r">${x.price?'฿'+fmt(x.price):'—'}</td><td>${esc(x.why)}</td></tr>`).join('')}</tbody>`;
+renderBuy();
+
+/* ค่าเริ่มต้นจาก ?query สำหรับส่วนใหม่ */
+{const Q=new URLSearchParams(location.search);if(Q.has('wire'))$('#tWire').click();if(Q.has('ble'))$('#tBle').click();if(Q.has('veh')&&VEH[Q.get('veh')]){SIM.veh=Q.get('veh');$('#simVeh').value=SIM.veh;}
+ if(Q.has('spd')){SIM.spd=+Q.get('spd');$('#simSpd').value=SIM.spd;$('#simSpdV').textContent='×'+SIM.spd;}if(Q.has('cam')){const v=Q.get('cam').split(',').map(Number);cam.position.set(v[0],v[1],v[2]);ctl.target.set(v[3],v[4],v[5]);}if(Q.has('sim'))simStart(+Q.get('sim'));}
+
+/* ---------- เต็มจอ + ซ่อนเมนู ---------- */
+const stg=$('#stage');let natFs=false;const QP=new URLSearchParams(location.search);
+const VORD=[['iso','3 มิติ'],['in','ด้านใน'],['motor','มอเตอร์'],['front','หน้า'],['top','บน'],['side','ข้าง'],['box','กล่องคุม']];let vIdx=0;
+function setImm(on){if(on===stg.classList.contains('imm'))return;stg.classList.toggle('imm',on);stg.classList.remove('clean','immdock');document.body.classList.toggle('imm-on',on);
+ const d=document,el=d.documentElement;
+ if(on){natFs=false;try{const f=el.requestFullscreen||el.webkitRequestFullscreen;if(f){natFs=true;const r=f.call(el);if(r&&r.catch)r.catch(()=>{natFs=false;});}}catch(e){natFs=false;}}
+ else if(d.fullscreenElement||d.webkitFullscreenElement){try{(d.exitFullscreen||d.webkitExitFullscreen).call(d);}catch(e){}}
+ $('#bFs').textContent=on?'✕ ออกเต็มจอ':'⛶ เต็มจอ';size();setTimeout(size,300);}
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)&&natFs){natFs=false;setImm(false);}}));
+$('#bFs').onclick=()=>setImm(!stg.classList.contains('imm'));
+$('#mExit').onclick=()=>setImm(false);
+$('#mPlay').onclick=()=>$('#bPlay').click();
+$('#mView').onclick=()=>{vIdx=(vIdx+1)%VORD.length;const [v,n]=VORD[vIdx];document.querySelector('#views [data-v="'+v+'"]')?.click();$('#mView').textContent='มุม: '+n;};
+$('#mX').onclick=()=>{const x=mode==='xray';document.querySelector('#modes [data-m="'+(x?'real':'xray')+'"]').click();$('#mX').classList.toggle('on',!x);};
+$('#mLbl').onclick=()=>{$('#tLbl').click();$('#mLbl').classList.toggle('on',showLbl);};
+$('#mHome').onclick=()=>{vIdx=0;document.querySelector('#views [data-v="iso"]').click();$('#mView').textContent='มุม: 3 มิติ';};
+$('#mMenu').onclick=()=>{stg.classList.toggle('immdock');$('#mMenu').classList.toggle('on',stg.classList.contains('immdock'));};
+$('#mHide').onclick=()=>{stg.classList.add('clean');stg.classList.remove('immdock');$('#mMenu').classList.remove('on');};
+$('#miniShow').onclick=()=>stg.classList.remove('clean');
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,select,textarea'))return;if(e.key==='f'||e.key==='F')setImm(!stg.classList.contains('imm'));else if(e.key==='Escape'&&stg.classList.contains('imm'))setImm(false);});
+setInterval(()=>{if(stg.classList.contains('imm'))$('#mPlay').textContent=$('#bPlay').textContent;},300);
+if(QP.has('fs'))setImm(true);
+
+/* ---------- คุณภาพภาพ: ลื่นตอนหมุน คมตอนหยุด (ช่วย iPad รุ่นเก่า) ---------- */
+const COARSE=matchMedia('(pointer:coarse)').matches;if(COARSE)document.body.classList.add('touch');
+const DPR_HI=Math.min(devicePixelRatio||1,2);
+const QS={mode:'auto',move:DPR_HI,cur:0,lite:false,poke:0,ui:0,sig:'',idle:false,ft:0,fn:0,fl:0,adj:0};
+const pokeF=()=>{QS.poke=performance.now();};
+['pointerdown','pointermove','wheel','touchstart','touchmove'].forEach(ev=>cv.addEventListener(ev,pokeF,{passive:true}));
+['click','input','change','keydown'].forEach(ev=>addEventListener(ev,()=>{QS.poke=QS.ui=performance.now();},true));
+addEventListener('resize',()=>{QS.poke=QS.ui=performance.now();});
+function setLite(on){if(on===QS.lite)return;QS.lite=on;document.body.classList.toggle('lite',on);const n=on?1024:2048;sun.shadow.mapSize.set(n,n);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}QS.ui=performance.now();}
+function applyQ(m){QS.mode=m;try{localStorage.setItem('gate3d.q',m);}catch(e){}
+ if(m==='smooth'){QS.move=Math.min(DPR_HI,1);setLite(true);}else if(m==='sharp'){QS.move=DPR_HI;setLite(false);}else{QS.move=COARSE?Math.min(DPR_HI,1.5):DPR_HI;setLite(false);}QS.idle=false;}
+const qSel=$('#qual');{let m=QP.get('q');if(!m)try{m=localStorage.getItem('gate3d.q');}catch(e){}qSel.value=['auto','smooth','sharp'].includes(m)?m:'auto';}applyQ(qSel.value);qSel.onchange=()=>applyQ(qSel.value);
+const setDpr=d=>{if(Math.abs(d-QS.cur)>.01){QS.cur=d;R.setPixelRatio(d);}};
+R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;if(window.__gate)Object.assign(window.__gate,{R,QS});
+function renderQ(moving){const now=performance.now(),p=cam.position,tg=ctl.target;
+ const sg=p.x.toFixed(4)+','+p.y.toFixed(4)+','+p.z.toFixed(4)+','+tg.x.toFixed(4)+','+tg.y.toFixed(4)+','+tg.z.toFixed(4);const camMv=sg!==QS.sig;QS.sig=sg;
+ const active=moving||camMv||now-QS.poke<400||now-(window.__rq||0)<500;
+ if(!active){QS.fl=0;if(QS.idle)return;QS.idle=true;setDpr(DPR_HI);R.shadowMap.needsUpdate=true;R.render(scene,cam);L2.render(scene,cam);return;}
+ QS.idle=false;setDpr(QS.move);if(moving||now-QS.ui<800||fr<10)R.shadowMap.needsUpdate=true;
+ R.render(scene,cam); L2.render(scene,cam);
+ if(QS.fl){const d=now-QS.fl;if(d<250){QS.ft+=d;QS.fn++;}}QS.fl=now;
+ if(QS.mode==='auto'&&QS.fn>=40){const a=QS.ft/QS.fn;QS.ft=QS.fn=0;
+  if(a>30){if(QS.move>1)QS.move=Math.max(1,QS.move-.25);else if(!QS.lite)setLite(true);else if(QS.move>.75)QS.move=Math.max(.75,QS.move-.25);QS.adj=now;}
+  else if(a<18&&now-QS.adj>4000&&QS.move<Math.min(DPR_HI,1.5)){QS.move=Math.min(QS.move+.25,DPR_HI);QS.adj=now;}}}
+
+let last=performance.now(),acc=0,fr=0;
+R.setAnimationLoop(t=>{
+ const dt=Math.min(.05,(t-last)/1000);last=t;
+ if(tw){const k=Math.min(1,(t-tw.s)/tw.d),e=k<.5?4*k*k*k:1-(-2*k+2)**3/2;cam.position.lerpVectors(tw.p0,tw.p1,e);ctl.target.lerpVectors(tw.t0,tw.t1,e);if(k>=1)tw=null;}
+ ex+=(exT-ex)*Math.min(1,dt*6);if(Math.abs(exT-ex)<.001)ex=exT;
+ if(SIM.on&&SIM.run){let rem=dt*SIM.spd;while(rem>1e-6){const h=Math.min(.05,rem);simStep(h);rem-=h;}opI.value=open;}
+ if(dir&&!SIM.on){open+=dir*D.speed*spd*dt;if(open>=D.stroke){open=D.stroke;dir=0;playLbl();}if(open<=0){open=0;dir=0;playLbl();}opI.value=open;}
+ const e=ex*ex*(3-2*ex);
+ for(const m of meshList){m.position.copy(m.userData.base).addScaledVector(m.userData.ex,e);}
+ gateG.position.x=open*S;
+ for(const m of CAT.wheel.meshes)if(m.userData.spin)m.rotation.z=-open/40;
+ pinion.rotation.y=open/(CFG.PINION.dia/2);
+ for(const m of CAT.roller.meshes)if(m.userData.roll)m.rotation.y=(m.userData.roll>0?-1:1)*open/25;
+ acc+=dt;CAT.lamp.mat.emissiveIntensity=dir?(Math.sin(acc*9)>0?2.2:.15):.2;
+ beam.visible=(showBeam||SIM.on)&&e<.05;if(beam.visible){const bb=SIM.on&&fr%3===0?beamBlocked():beam.userData.bb;beam.userData.bb=bb;beam.material.color.set(bb?0xff1020:0xff3344);beam.material.opacity=bb?.95:.35+.25*Math.sin(acc*5);beam.scale.set(1,bb?2.2:1,bb?2.2:1);}
+ const wv=showWire&&e<.05;wireG.visible=wv;if(fr%3===0){_cmv.set(-cam.position.x,cam.position.y,cam.position.z);for(const l of WL)l.o.visible=wv&&_cmv.distanceTo(l.o.position)<l.far;}
+ const bv=(showBle||SIM.on||sel==='ble_open'||sel==='ble_lost')&&e<.05;for(const m of bleObjs){m.visible=bv;m.userData.lbl.visible=bv;}
+ const dv=showDim&&e<.05&&!sel;dims.forEach(d=>{d.visible=dv;});ctxO.visible=dv;setScene(scn&&mode==='real'&&e<.02);ctxW.forEach(w=>{w.visible=e<.05&&!scnOn;});
+ const lv=showLbl||e>.35;for(const k in tags)tags[k].visible=lv&&(!sel||k===sel)&&(!k.startsWith('ble')||bv);
+ navStep(dt);ctl.update();if(!tw){const t0=ctl.target.clone();ctl.target.clamp(TB[0],TB[1]);if(!t0.equals(ctl.target))cam.position.add(ctl.target.clone().sub(t0));}
+ renderQ(!!(tw||dir||(SIM.on&&SIM.run)||ctl.autoRotate||ex!==exT));
+ if(++fr%6===1){const o=cam.position.clone().sub(ctl.target);const az=(Math.atan2(o.x,o.z)*180/Math.PI+360)%360,el=Math.asin(o.y/o.length())*180/Math.PI;
+  ro.innerHTML=`<span>มุมราบ <b>${az.toFixed(1)}°</b></span><span>มุมเงย <b>${el.toFixed(1)}°</b></span><span>ระยะกล้อง <b>${o.length().toFixed(2)} ม.</b></span><span>แยกชิ้น <b>${Math.round(e*100)}%</b></span><span>บานเลื่อน <b>${fmt(open)} มม.</b></span><span>มอเตอร์ <b style="color:${dir?'var(--am)':'var(--ok)'}">${dir?(dir>0?'กำลังเปิด':'กำลังปิด'):'พร้อม'}</b></span>`;
+  $('#opv').textContent=fmt(open)+' มม.';$('#exv').textContent=Math.round(exT*100)+'%';if(SIM.on)simPanel();}
+});
+$('#load').style.opacity=0;setTimeout(()=>$('#load').remove(),600);
+
+/* ================= ส่วนล่าง: แปลน + วัสดุ + แผนตัด ================= */
+const paint=CUT.reduce((s,x)=>s+PR[x.p].per*x.len/1000*x.q,0);
+$('#stats').innerHTML=[[`10.50 × 0.50`,'ม. พื้นที่แนวรั้วที่ต้องเว้นว่าง (5.25 ตร.ม.)'],['5.00 ม.','ช่องรถผ่านจริงเมื่อเปิดสุด'],[`≈${fmt(gateKg)} กก.`,'น้ำหนักบานรวมเฟืองและล้อ'],['≈25 วินาที','เปิดสุดที่ความเร็ว 12 ม./นาที'],[`${f1(paint)} ตร.ม.`,`ผิวเหล็กที่ต้องทาสี (สีจริง ≈${Math.ceil(paint*3/10)} ลิตร รองพื้น+ทับหน้า 2 รอบ)`],['2.2 ลบ.ม.','คอนกรีตฐานเสา 3 จุด คานใต้ราง ฐานมอเตอร์']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+const ps=$('#psvg');
+function drawPlan(){const W=ps.clientWidth,H=ps.clientHeight;const x0=-700,x1=11000,z0=-1350,z1=1300;const sc=Math.min((W-40)/(x1-x0),(H-30)/(z1-z0));
+ const X=x=>20+(x-x0)*sc,Z=z=>15+(z1-z)*sc;const small=W<520;
+ const r=(a,b,c,d,st)=>`<rect x="${X(a)}" y="${Z(d)}" width="${(b-a)*sc}" height="${(d-c)*sc}" ${st}/>`;
+ const t=(x,z,s,a='middle',c='#e2ecf1')=>`<text x="${X(x)}" y="${Z(z)}" text-anchor="${a}" fill="${c}" font-family="Chakra Petch" font-size="${small?10:12}">${s}</text>`;
+ const dl=(a,b,z,s)=>`<path d="M${X(a)} ${Z(z)}H${X(b)}M${X(a)} ${Z(z)-5}v10M${X(b)} ${Z(z)-5}v10" stroke="#5ddcff"/>`+t((a+b)/2,z+50,s);
+ ps.innerHTML=`<rect width="${W}" height="${H}" fill="#071016"/>
+ ${r(5150,10800,150,850,'fill="rgba(95,170,70,.22)" stroke="rgba(120,200,90,.6)" stroke-dasharray="4 4"')}${r(-3000,-150,150,850,'fill="rgba(95,170,70,.22)" stroke="rgba(120,200,90,.6)" stroke-dasharray="4 4"')}
+ ${r(0,10500,-500,0,'fill="rgba(255,178,62,.05)" stroke="none"')}
+ <path d="M${X(0)} ${Z(0)}H${X(10500)}" stroke="#7c868c" stroke-width="2"/>
+ ${r(0,5500,-70,25,'fill="rgba(93,220,255,.35)" stroke="#5ddcff"')}${r(5000,10500,-70,25,'fill="none" stroke="#ffb23e" stroke-dasharray="6 4"')}
+ ${r(-110,-10,-50,50,'fill="#2c3237" stroke="#e2ecf1"')}${r(5000,5100,-200,-100,'fill="#2c3237" stroke="#e2ecf1"')}${r(5080,5180,-200,90,'fill="none" stroke="#86a0ac"')}
+ ${r(10300,10400,-200,-100,'fill="#2c3237" stroke="#e2ecf1"')}${r(4955,5305,-85,90,'fill="none" stroke="#86a0ac"')}${t(10350,-330,small?'':'เสาประคองปลายราง')}${r(5130,5510,-340,-45,'fill="rgba(140,144,144,.3)" stroke="#86a0ac"')}${r(5170,5470,-292,-62,'fill="#9ca1a5" stroke="none"')}${r(4975,5125,-270,-200,'fill="#c9ccce" stroke="none"')}
+ <path d="M${X(-60)} ${Z(-180)}V${Z(-300)}H${X(5050)}" stroke="#e6c43a" stroke-width="2" stroke-dasharray="6 4" fill="none"/><circle cx="${X(5100)}" cy="${Z(70)}" r="4" fill="#5ddcff"/>
+ <path d="M${X(-40)} ${Z(-155)}H${X(4960)}" stroke="#ff4d5a" stroke-dasharray="3 5"/>
+ ${dl(0,5000,780,'ช่องรถผ่าน 5,000')}${dl(0,10500,1120,'แนวรั้วที่ใช้ 10,500')}${dl(5000,10500,520,small?'จอดบาน':'ที่จอดบานตอนเปิด 5,500')}
+ ${t(2750,-640,small?'ในบ้าน (มองจากในบ้าน)':'ในบ้าน · มองไปทางถนน มอเตอร์อยู่ขวา','middle','#ffb23e')}${t(5320,-400,'มอเตอร์')}${t(-60,-110,'เสารับ','end')}${t(2500,-190,small?'':'ลำแสงเซนเซอร์','middle','#ff4d5a')}
+ ${t(-430,1180,'ถนน ↑','middle','#86a0ac')}${t(8000,760,small?'ต้นไทร (ฝั่งถนน)':'รั้วต้นไทรเกาหลี ฝั่งถนน','middle','#8fd16a')}${t(-430,1010,small?'':'ต้นไทร','middle','#8fd16a')}${t(2500,-380,small?'':'ท่อลอดทาง PVC 1/2"','middle','#e6c43a')}${t(5050,-1000,small?'กล่องคุม':'กล่องควบคุม ESP32','middle','#c9ccce')}`;}
+const pro=new ResizeObserver(drawPlan);pro.observe(ps);
+
+/* ตารางเหล็ก */
+const byP={};CUT.forEach(x=>{(byP[x.p]=byP[x.p]||[]).push(x);});
+let tot=0;const rows=CUT.map(x=>{const p=PR[x.p],m=x.len/1000*x.q,kg=m*p.kgm;tot+=kg;return`<tr><td>${esc(x.l)}</td><td>${esc(p.n)} ${esc(p.d)}</td><td class="r">${fmt(x.len)}</td><td class="r">${x.q}</td><td class="r">${f2(m)}</td><td class="r">${f2(p.kgm)}</td><td class="r">${f1(kg)}</td></tr>`;}).join('');
+/* แผนตัด FFD */
+const plans={};for(const k in byP){const pcs=[];byP[k].forEach(x=>{for(let i=0;i<x.q;i++)pcs.push({len:x.len,l:x.l});});pcs.sort((a,b)=>b.len-a.len);const st=[];
+ for(const pc of pcs){let s=st.find(s=>6000-s.used-(s.p.length?3:0)>=pc.len);if(!s){s={used:0,p:[]};st.push(s);}s.used+=pc.len+(s.p.length?3:0);s.p.push(pc);}plans[k]=st;}
+$('#tCut').innerHTML=`<thead><tr><th>ชิ้นส่วน</th><th>วัสดุ</th><th class="r">ยาวตัด มม.</th><th class="r">จำนวน</th><th class="r">ยาวรวม ม.</th><th class="r">กก./ม.</th><th class="r">กก.</th></tr></thead><tbody>${rows}</tbody>
+ <tfoot>${Object.keys(byP).map(k=>{const p=PR[k],m=byP[k].reduce((s,x)=>s+x.len*x.q,0)/1000;return`<tr><td colspan="2">${esc(p.n)} ${esc(p.d)} — ซื้อ ${plans[k].length} เส้น (ยาว 6 ม.)</td><td></td><td></td><td class="r">${f2(m)}</td><td></td><td class="r">${f1(m*p.kgm)}</td></tr>`;}).join('')}
+ <tr><td colspan="6">น้ำหนักวัสดุรวม (เหล็ก + อลูมิเนียม)</td><td class="r">${f1(tot)}</td></tr></tfoot>`;
+$('#tHw').innerHTML=`<thead><tr><th>รายการ</th><th>จำนวน</th><th>หมายเหตุ</th></tr></thead><tbody>${HW.map(h=>`<tr><td>${esc(h.i)}</td><td style="white-space:nowrap">${esc(h.q)}</td><td>${esc(h.m)}</td></tr>`).join('')}</tbody>`;
+$('#cutPlan').innerHTML=Object.entries(plans).map(([k,st])=>`<h3 class="hd" style="margin:14px 0 2px;font-size:17px">${esc(PR[k].n)} ${esc(PR[k].d)} · ${st.length} เส้น</h3>`+st.map((s,i)=>`<div class="stick"><span>เส้นที่ ${i+1} · เหลือ ${fmt(6000-s.used)} มม.</span><div class="sb">${s.p.map(p=>`<div style="width:${p.len/60}%" title="${esc(p.l)} ${fmt(p.len)} มม.">${p.len>=900?fmt(p.len):''}</div>`).join('')}</div></div>`).join('')).join('');
+/* ---------- โครงสร้างและฐานราก: คำนวณตามมาตรฐาน (ค่าทั้งหมดอยู่ใน config.js → STRUCT) ---------- */
+{const T=CFG.STRUCT,RB=T.REBAR,B=T.BEAM,FT=T.FOOT,PD=T.PAD,CP=T.CONC_PRICE,bt=v=>'฿'+fmt(Math.round(v));
+ const GH=1300,GL=CFG.GATE_LEN;
+ /* 1) แรงลม มยผ. 1311-50 → แรงที่หัวเสา */
+ const Wd=T.WIND,qW=.5*Wd.rho*Wd.V**2,pW=qW*Wd.Iw*Wd.Ce*Wd.Cg*Wd.Cp*Wd.solid,FW=pW*GL/1000*GH/1000,P=FW*Wd.share,h=1.28;
+ const sh=PR.shs100,I=(sh.b**4-(sh.b-2*sh.t)**4)/12,Z=I/(sh.b/2),sig=P*h*1000/Z,allow=.6*T.STEEL.fy,dfl=P*(h*1000)**3/(3*T.STEEL.E*I),dLim=h*1000/150;
+ /* 2) ความลึกฐานเสา IBC 1807.3.2.1 (เสาไม่มีพื้นยึดที่ผิวดิน) */
+ const Plb=P/4.448,hft=h*3.281,bft=FT.w/1000*3.281,Sx=T.SOIL.S*T.SOIL.iso;let dft=3;for(let i=0;i<80;i++){const S1=Sx*dft/3,A=2.34*Plb/(S1*bft);dft=.5*A*(1+Math.sqrt(1+4.36*hft/A));}
+ const dReq=dft/3.281*1000;
+ /* 3) คอนกรีต */
+ const vB=B.len*B.w*B.d/1e9,vF=FT.w*FT.l*FT.d/1e9*FT.n,vP=PD.w*PD.l*PD.d/1e9,vL=(B.len*B.w+FT.w*FT.l*FT.n)*T.LEAN/1e9;
+ const vS=vB+vF+vP,vMix=Math.ceil((vS+vL)*(1+T.WASTE)*10)/10;
+ const bags=Math.ceil(vMix*T.MIX.cement),sand=Math.ceil(vMix*T.MIX.sand*2)/2,stone=Math.ceil(vMix*T.MIX.stone*2)/2;
+ const handMix=bags*CP.cement+sand*CP.sand+stone*CP.stone,readyQ=Math.max(1,Math.ceil(vMix*2)/2),ready=readyQ*CP.ready;
+ /* 4) เหล็กเสริม */
+ const dB=12,lap=T.LAP_D*dB,inW=B.w-2*B.cover,inD=B.d-B.cover-B.top,nSp=Math.max(0,Math.ceil(B.len/RB.DB12.len)-1);
+ const mainL=B.bars*(B.len-2*B.cover+nSp*lap+2*150)/1000;
+ const nAnc=Math.ceil((B.len-200)/T.ANCHOR.sp)+1,ancL=nAnc*T.ANCHOR.len/1000;
+ const fVert=FT.n*4*(FT.d-2*B.cover+150)/1000,fMat=FT.n*2*4*(FT.w-2*B.cover+200)/1000,pAnc=FT.n*T.POST_ANCHOR.per*T.POST_ANCHOR.len/1000;
+ const dbL=mainL+ancL+fVert+fMat+pAnc,nDB=Math.ceil(dbL*1.08/(RB.DB12.len/1000));
+ const nSt=Math.floor(B.len/B.sp)+1,stL=nSt*(2*(inW+inD)+150)/1000;
+ const nTie=FT.n*Math.ceil((FT.d-2*B.cover)/200),tieL=nTie*(4*(FT.w-2*B.cover)+150)/1000;
+ const rbL=stL+tieL,nRB=Math.ceil(rbL*1.05/(RB.RB6.len/1000));
+ /* 5) เหล็กรูปพรรณ จากแผนตัด */
+ let stSum=0,stN=0,stKg=0;
+ const sRows=Object.keys(byP).map(k=>{const p=PR[k],used=byP[k].reduce((a,x)=>a+x.len*x.q,0),n=plans[k].length,left=n*T.STOCK_LEN-used,pr=T.PRICE[k]||0,sum=n*pr,kg=n*T.STOCK_LEN/1000*p.kgm;stSum+=sum;stN+=n;stKg+=kg;
+  const uses=[...new Set(byP[k].map(x=>x.l))].join(' · ');
+  return `<tr><td><b>${esc(p.n)}</b><div class="small">${esc(p.d)} มม.</div></td><td>${esc(uses)}</td><td class="r">${f2(used/1000)}</td><td class="r"><b>${n}</b></td><td class="r">${f2(left/1000)}</td><td class="r">${fmt(pr)}</td><td class="r">${fmt(sum)}</td><td class="r">${f1(kg)}</td></tr>`;}).join('');
+ $('#tSteel').innerHTML=`<thead><tr><th>วัสดุ</th><th>ใช้ทำ</th><th class="r">ใช้จริง ม.</th><th class="r">ซื้อ (เส้น)</th><th class="r">เศษเหลือ ม.</th><th class="r">บาท/เส้น</th><th class="r">รวม บาท</th><th class="r">น้ำหนัก กก.</th></tr></thead><tbody>${sRows}</tbody>
+  <tfoot><tr><td colspan="3">รวมเหล็กรูปพรรณและอลูมิเนียม</td><td class="r">${stN}</td><td></td><td></td><td class="r">${fmt(stSum)}</td><td class="r">${f1(stKg)}</td></tr></tfoot>`;
+ /* 6) คอนกรีต + เหล็กเสริม */
+ const ex=T.EXTRA.filter(x=>x.g==='conc'),exT=T.EXTRA.filter(x=>x.g==='tool');
+ const cRows=[
+  ['คอนกรีตคานใต้ราง',`${fmt(B.w)}×${fmt(B.d)} มม. ยาว ${f1(B.len/1000)} ม.`,f2(vB),'ลบ.ม.','',''],
+  ['คอนกรีตฐานเสา',`${fmt(FT.w)}×${fmt(FT.l)} ลึก ${fmt(FT.d)} มม. × ${FT.n} ฐาน`,f2(vF),'ลบ.ม.','',''],
+  ['คอนกรีตฐานมอเตอร์',`${fmt(PD.w)}×${fmt(PD.l)}×${fmt(PD.d)} มม.`,f2(vP),'ลบ.ม.','',''],
+  ['คอนกรีตหยาบรองก้น',`หนา ${T.LEAN} มม. ใต้คานและฐานเสา`,f2(vL),'ลบ.ม.','',''],
+  [`<b>รวมต้องผสม (เผื่อ ${Math.round(T.WASTE*100)}%)</b>`,'สูตร 1:1.5:3 ≈ 210 กก./ตร.ซม. (ทรงกระบอก)',`<b>${f1(vMix)}</b>`,'ลบ.ม.','',''],
+  ['ปูนซีเมนต์ปอร์ตแลนด์ ถุง 50 กก.',`${T.MIX.cement} ถุง/ลบ.ม.`,bags,'ถุง',fmt(CP.cement),fmt(bags*CP.cement)],
+  ['ทรายหยาบ',`${T.MIX.sand} คิว/ลบ.ม.`,sand,'คิว',fmt(CP.sand),fmt(sand*CP.sand)],
+  ['หิน 3/4"',`${T.MIX.stone} คิว/ลบ.ม.`,stone,'คิว',fmt(CP.stone),fmt(stone*CP.stone)],
+  [esc(RB.DB12.n),`ยาวรวม ${f1(dbL)} ม.: เหล็กยืนคาน ${B.bars} เส้น (ทาบ ${lap} มม.) · หนวดกุ้งยึดราง ${nAnc} ชิ้น · เหล็กฐานเสา · กากบาทใต้เสา`,nDB,'เส้น',fmt(RB.DB12.price),fmt(nDB*RB.DB12.price)],
+  [esc(RB.RB6.n),`ปลอกคาน ${nSt} ตัว @${B.sp} · ปลอกฐานเสา ${nTie} ตัว · ยาวรวม ${f1(rbL)} ม.`,nRB,'เส้น',fmt(RB.RB6.price),fmt(nRB*RB.RB6.price)],
+  ...ex.map(x=>[esc(x.n)+(x.opt?' <span class="small">(ถ้าจำเป็น)</span>':''),'',x.q,esc(x.u),fmt(x.price),x.opt?'—':fmt(x.q*x.price)])];
+ const exSum=ex.filter(x=>!x.opt).reduce((a,x)=>a+x.q*x.price,0),concSum=handMix+nDB*RB.DB12.price+nRB*RB.RB6.price+exSum;
+ $('#tConc').innerHTML=`<thead><tr><th>รายการ</th><th>วิธีคิด</th><th class="r">จำนวน</th><th>หน่วย</th><th class="r">บาท/หน่วย</th><th class="r">รวม บาท</th></tr></thead><tbody>${cRows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="r">${r[2]}</td><td>${r[3]}</td><td class="r">${r[4]}</td><td class="r">${r[5]}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><td colspan="5">รวมงานคอนกรีต (ผสมเอง)</td><td class="r">${fmt(Math.round(concSum))}</td></tr><tr><td colspan="6" class="small">หรือสั่งคอนกรีตผสมเสร็จ ${f1(readyQ)} คิว × ${fmt(CP.ready)} = ${bt(ready)} (แทนปูน ทราย หิน · ถามขั้นต่ำและค่ารถเล็ก)</td></tr></tfoot>`;
+ const tlSum=exT.reduce((a,x)=>a+x.q*x.price,0);
+ $('#tCons').innerHTML=`<thead><tr><th>รายการ</th><th class="r">จำนวน</th><th>หน่วย</th><th class="r">บาท/หน่วย</th><th class="r">รวม บาท</th></tr></thead><tbody>${exT.map(x=>`<tr><td>${esc(x.n)}</td><td class="r">${x.q}</td><td>${esc(x.u)}</td><td class="r">${fmt(x.price)}</td><td class="r">${fmt(x.q*x.price)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="4">รวม</td><td class="r">${fmt(tlSum)}</td></tr></tfoot>`;
+ /* 7) เสาแต่ละต้น */
+ const XK={db12:{n:'เหล็กข้ออ้อย DB12',kgm:RB.DB12.kgm},flat:{n:'เหล็กแบน 50×6',kgm:2.355},'-':{n:'อุปกรณ์',kgm:0}};
+ const mat=k=>PR[k]?PR[k].n+' '+PR[k].d:XK[k].n,kgm=k=>PR[k]?PR[k].kgm:XK[k].kgm;
+ const POSTS=[
+  {n:'เสาประคองหลัก (ข้างมอเตอร์)',w:'ขอบช่องทางฝั่งมอเตอร์ ด้านในบ้าน · ฐาน '+FT.w+'×'+FT.l+' ลึก '+fmt(FT.d),it:[['ตัวเสา (โผล่ 1,330 ฝังในฐาน 600)','shs100',1930,1],['แขนยื่นข้ามบาน','shs50',290,1],['คานขวางรับล้อ 2 คู่','shs50',350,1],['ล้อประคองสแตนเลส Ø50 + สลัก M12','-',0,4],['เหล็กสอดกากบาทใต้เสา','db12',300,2],['แผ่นปิดหัวเสา 100×100×3','-',0,1]]},
+  {n:'เสาประคองปลายราง',w:'ห่างเสาหลัก 5.3 ม. ประคองบานตอนเปิดสุด · ฐานเท่ากัน',it:[['ตัวเสา (โผล่ 1,330 ฝังในฐาน 600)','shs100',1930,1],['แขนยื่นข้ามบาน','shs50',290,1],['ล้อประคองสแตนเลส Ø50 + สลัก M12','-',0,2],['เหล็กสอดกากบาทใต้เสา','db12',300,2],['แผ่นปิดหัวเสา 100×100×3','-',0,1]]},
+  {n:'เสารับบาน (ฝั่งปิด)',w:'ขอบช่องทางอีกฝั่ง รับปลายบานตอนปิด · ฐานเท่ากัน',it:[['ตัวเสา (โผล่ 1,350 ฝังในฐาน 600)','shs100',1950,1],['ตัวรับปลายบาน + ยางกันกระแทก','flat',480,1],['เหล็กสอดกากบาทใต้เสา','db12',300,2],['แผ่นปิดหัวเสา 100×100×3','-',0,1]]}];
+ $('#tPost').innerHTML=`<thead><tr><th>ชิ้นส่วน</th><th>วัสดุ</th><th class="r">ยาว มม.</th><th class="r">จำนวน</th><th class="r">กก.</th></tr></thead><tbody>${POSTS.map(p=>{const kg=p.it.reduce((a,x)=>a+x[2]/1000*x[3]*kgm(x[1]),0);
+  return `<tr class="pg"><td colspan="5">${esc(p.n)} · ≈${f1(kg)} กก.<div class="small">${esc(p.w)}</div></td></tr>`+p.it.map(x=>`<tr><td>${esc(x[0])}</td><td>${esc(mat(x[1]))}</td><td class="r">${x[2]?fmt(x[2]):'—'}</td><td class="r">${x[3]}</td><td class="r">${x[2]?f1(x[2]/1000*x[3]*kgm(x[1])):'—'}</td></tr>`).join('');}).join('')}</tbody>`;
+ /* 8) ตารางตรวจตามมาตรฐาน */
+ const slatN=(CUT.find(x=>x.c==='slat')||{q:14}).q,gap=(GH-2*PR.shs50.h-slatN*PR.alc.b)/(slatN+1);
+ const rcbo=(CFG.ITEMS.find(x=>x.id==='rcbo')||{}).st;
+ const ck=(a,std,val,lim,st)=>`<tr><td>${a}</td><td>${std}</td><td>${val}</td><td>${lim}</td><td class="${st===1?'ok':st===0?'bad':st==='i'?'':'mid'}">${st===1?'✅ ผ่าน':st===0?'❌ ไม่ผ่าน':st==='i'?'ข้อมูลตั้งต้น':'⚠️ แนะนำ'}</td></tr>`;
+ $('#tChk').innerHTML=`<thead><tr><th>เรื่อง</th><th>มาตรฐาน</th><th>ค่าที่ได้</th><th>เกณฑ์</th><th>ผล</th></tr></thead><tbody>
+  ${ck('แรงลมบนบาน','มยผ. 1311-50 (V '+Wd.V+' ม./วิ)',`${fmt(Math.round(pW))} N/ตร.ม. → ทั้งบาน ${f2(FW/1000)} kN · เสาต้นละ ${f2(P/1000)} kN`,'ใช้คิดเสาและฐาน','i')}
+  ${ck('หน่วยแรงดัดโคนเสา 4"×4"','AISC ASD (0.6 Fy) · มอก. 107',`${f1(sig)} MPa`,`≤ ${f1(allow)} MPa`,sig<=allow?1:0)}
+  ${ck('การโก่งหัวเสา','เกณฑ์ทั่วไป H/150',`${f1(dfl)} มม.`,`≤ ${f1(dLim)} มม.`,dfl<=dLim?1:0)}
+  ${ck('ความลึกฐานเสา','IBC 1807.3.2.1 · ดิน'+esc(T.SOIL.n),`ออกแบบ ${fmt(FT.d)} มม. (กว้าง ${FT.w})`,`ต้อง ≥ ${fmt(Math.ceil(dReq/10)*10)} มม.`,FT.d>=dReq?1:0)}
+  ${ck('ระยะหุ้มเหล็ก','ACI 318-19 ตาราง 20.6.1.3.1',`ข้าง/ล่าง ${B.cover} · บน ${B.top} มม.`,'เทติดดิน ≥ 75 · ผิวโดนแดดฝน ≥ 40',B.cover>=75&&B.top>=40?1:0)}
+  ${ck('ระยะทาบเหล็ก DB12','ACI 318 (ทาบไม่น้อยกว่า 40d)',`${lap} มม.`,'≥ 480 มม.',lap>=480?1:0)}
+  ${ck('ท่อร้อยสายลอดทางรถ','NEC 300.5 (ทางรถบ้านพักอาศัย)',`ลึก ${CFG.CONDUIT.depth} มม.`,'≥ 450 มม.',CFG.CONDUIT.depth>=450?1:0)}
+  ${ck('ตัวหยุดปลายทาง + ตัวประคอง','ASTM F2200','ตัวหยุด 2 ตัว · เสาประคอง 2 ต้น ล้อ 6 ลูก · ตัวรับปลายบาน','ต้องมีครบ กันบานหลุด/ล้ม',1)}
+  ${ck('ฝาครอบล้อบาน','ASTM F2200 (ล้อรับน้ำหนักต้องมีฝาครอบ)','ใส่ในรายการสิ้นเปลืองแล้ว','ต้องมี',1)}
+  ${ck('ช่องระหว่างระแนง','ASTM F2200 / UL 325 (ลูกบอล 57 มม.)',`≈${fmt(Math.round(gap))} มม.`,'< 57 มม.',gap<57?1:0)}
+  ${ck('กันหนีบ','UL 325 / EN 12453','โฟโต้เซลล์ + บอร์ดถอยกลับเมื่อติดขัด','ควรเพิ่มขอบยางเซนเซอร์ที่ปลายบาน','-')}
+  ${ck('เบรกเกอร์กันดูด 30 mA','IEC 60364 / มาตรฐาน วสท.',rcbo==='buy'?'อยู่ในรายการซื้อ':'ยังเป็นตัวเลือก','งานไฟนอกอาคารต้องมี',rcbo==='buy'?1:'-')}
+ </tbody>`;
+ /* 9) หน้าตัดคาน */
+ {const k=.42,ox=60,oy=100,W=B.w*k,Hh=B.d*k,cx=ox+W/2,cv=B.cover*k,tp=B.top*k,rr=6*k+2.2;
+  const fx=310,fW=FT.w*k*.55,fH=FT.d*k*.55,fy=oy;
+  const t=(x,y,s,a='start',c='#e2ecf1',z=12)=>`<text x="${x}" y="${y}" text-anchor="${a}" fill="${c}" font-size="${z}" font-family="Chakra Petch">${s}</text>`;
+  const bars=[[ox+cv+rr,oy+tp+rr],[ox+W-cv-rr,oy+tp+rr],[ox+cv+rr,oy+Hh-cv-rr],[ox+W-cv-rr,oy+Hh-cv-rr]];
+  $('#beamSvg').innerHTML=`<rect width="560" height="400" fill="#071016"/>
+   <path d="M10 ${oy}H290" stroke="#86a0ac" stroke-dasharray="5 4"/>${t(14,oy-6,'ผิวดิน/ผิวพื้น','start','#86a0ac',11)}
+   <rect x="${ox}" y="${oy}" width="${W}" height="${Hh}" fill="#3a4146" stroke="#9aa3a8"/>
+   <rect x="${ox-6}" y="${oy+Hh}" width="${W+12}" height="${T.LEAN*k}" fill="#2a2f33" stroke="#555d62"/>
+   <rect x="${ox+cv}" y="${oy+tp}" width="${W-2*cv}" height="${Hh-tp-cv}" fill="none" stroke="#ffb23e" stroke-width="1.6"/>
+   ${bars.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${rr}" fill="#ffb23e"/>`).join('')}
+   <path d="M${cx} ${oy-1}V${oy+T.ANCHOR.len*k}" stroke="#ff8c1a" stroke-width="3"/>
+   <path d="M${cx-17*k*2} ${oy}L${cx} ${oy-40*k*1.2}L${cx+17*k*2} ${oy}" fill="none" stroke="#c9ccce" stroke-width="4"/>
+   <circle cx="${cx}" cy="${oy-40*k*1.2-22}" r="20" fill="none" stroke="#5ddcff" stroke-dasharray="3 3"/>${t(cx+26,oy-48,'ล้อบาน','start','#5ddcff',11)}
+   <path d="M${ox} ${oy+Hh+30}H${ox+W}M${ox} ${oy+Hh+24}v12M${ox+W} ${oy+Hh+24}v12" stroke="#5ddcff"/>${t(cx,oy+Hh+48,fmt(B.w),'middle','#5ddcff')}
+   <path d="M${ox+W+24} ${oy}V${oy+Hh}M${ox+W+18} ${oy}h12M${ox+W+18} ${oy+Hh}h12" stroke="#5ddcff"/>${t(ox+W+30,oy+Hh/2,fmt(B.d),'start','#5ddcff')}
+   ${t(ox+W+64,oy+18,'รางฉาก 40×40×4 คว่ำ','start','#c9ccce',11)}${t(ox+W+64,oy+38,B.bars+'-DB12 หุ้ม '+B.cover,'start','#ffb23e',11)}${t(ox+W+64,oy+58,'ปลอก RB6 @'+B.sp,'start','#ffb23e',11)}${t(ox+W+64,oy+78,'หนวดกุ้ง DB12 @'+T.ANCHOR.sp,'start','#ff8c1a',11)}${t(ox+W+64,oy+98,'คอนกรีตหยาบ '+T.LEAN,'start','#86a0ac',11)}
+   ${t(ox,oy+Hh+76,'หน้าตัดคานใต้ราง','start','#e2ecf1',13)}
+   <rect x="${fx+40}" y="${fy}" width="${fW}" height="${fH}" fill="#3a4146" stroke="#9aa3a8"/>
+   <rect x="${fx+40+fW/2-100*k*.55/2}" y="${fy-1330*k*.11}" width="${100*k*.55}" height="${1330*k*.11+FT.embed*k*.55}" fill="#2c3237" stroke="#e2ecf1"/>
+   ${t(fx+40+fW/2,fy-1330*k*.11-6,'เสา 4"×4"','middle','#e2ecf1',11)}
+   <path d="M${fx+40} ${fy+fH+14}H${fx+40+fW}" stroke="#5ddcff"/>${t(fx+40+fW/2,fy+fH+30,fmt(FT.w),'middle','#5ddcff')}
+   <path d="M${fx+40+fW+14} ${fy}V${fy+fH}" stroke="#5ddcff"/>${t(fx+40+fW+20,fy+fH/2,'ลึก '+fmt(FT.d),'start','#5ddcff')}
+   ${t(fx+40+fW+20,fy+fH/2+18,'เสาฝัง '+FT.embed,'start','#e2ecf1',11)}
+   ${t(fx+40,fy+fH+56,'ฐานเสา (ไม่ตามสเกล)','start','#e2ecf1',13)}`;}
+ /* 10) สรุปราคา */
+ const must=+(($('#sumMust')||{}).textContent||'0').replace(/[^0-9]/g,'');
+ const structSum=stSum+concSum+tlSum;
+ $('#stStats').innerHTML=[[bt(stSum),`เหล็กรูปพรรณ + อลูมิเนียม ${stN} เส้น`],[bt(concSum),`คอนกรีต ${f1(vMix)} ลบ.ม. + เหล็กเสริม ${nDB+nRB} เส้น`],[bt(tlSum),'วัสดุสิ้นเปลืองและสี'],[bt(structSum),'รวมงานโครงสร้าง (ไม่รวมค่าแรง)'],[bt(structSum+must),'รวมกับอุปกรณ์ไฟฟ้าที่ต้องซื้อ']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+ window.__struct={P,sig,dfl,dReq,vB,vF,vP,vL,vMix,bags,sand,stone,nDB,nRB,dbL,rbL,stSum,stN,concSum,tlSum,structSum,must,gap};
+}
+
+</script>
+</body>
+</html>
