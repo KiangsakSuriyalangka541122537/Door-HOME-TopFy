@@ -4,3 +4,7 @@ edgeprof/
 .vercel
 .env*
 .DS_Store
+# เฟิร์มแวร์ ESP32: รหัส Wi-Fi/คีย์อยู่ใน secrets.h ห้ามขึ้น GitHub (ใช้ secrets.example.h เป็นแบบ)
+firmware/**/secrets.h
+.pio/
+build/

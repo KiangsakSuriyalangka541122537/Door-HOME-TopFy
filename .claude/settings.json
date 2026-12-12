@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/autopush.js\"",
+            "timeout": 120,
+            "statusMessage": "อัปขึ้น GitHub อัตโนมัติ"
+          }
+        ]
+      }
+    ]
+  }
+}
