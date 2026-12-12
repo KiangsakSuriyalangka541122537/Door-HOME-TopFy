@@ -60,6 +60,7 @@ button,select,input{font:inherit;color:inherit}
 .bt{border:1px solid var(--ln2);background:rgba(93,220,255,.05);padding:6px 11px;border-radius:3px;cursor:pointer;font-size:14px;min-height:36px;white-space:nowrap}
 .bt:hover{background:rgba(93,220,255,.14)}
 .bt.on{background:var(--cy);color:#03141b;border-color:var(--cy);font-weight:600}
+.ctlBtn{display:inline-flex;align-items:center;text-decoration:none;color:var(--ok);border-color:rgba(111,240,176,.6)}
 .bt.go{border-color:var(--am);color:var(--am)}.bt.go.on{background:var(--am);color:#1b1000}
 .bt:focus-visible,.pr:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--am);outline-offset:2px}
 input[type=range]{width:150px;accent-color:var(--cy);height:28px}
@@ -171,7 +172,7 @@ tr.pg td{background:rgba(93,220,255,.07);font-weight:600}
   <i class="cn a"></i><i class="cn b"></i><i class="cn c"></i><i class="cn d"></i><div class="scan"></div>
   <header class="panel head">
     <h1>ประตูรั้วเลื่อนอัตโนมัติ ระแนงเหล็ก<small>แบบจำลองขนาดจริง หน่วยมิลลิเมตร · คลิกชิ้นส่วนเพื่อดูสเปก · หมุนได้รอบทิศ ใช้เมาส์หรือนิ้วก็ได้</small></h1>
-    <div class="kp" id="kp"></div><button class="bt fsBtn go" id="bFs" title="ดูเต็มจอ ซ่อนเมนู (ปุ่ม F)">⛶ เต็มจอ</button>
+    <div class="kp" id="kp"></div><a class="bt ctlBtn" href="control.html" title="หน้าสั่งเปิด–ปิดประตู และตั้งค่า (เบา เหมาะกับมือถือ)">📱 ควบคุมประตู</a><button class="bt fsBtn go" id="bFs" title="ดูเต็มจอ ซ่อนเมนู (ปุ่ม F)">⛶ เต็มจอ</button>
   </header>
   <nav class="panel parts" id="parts" aria-label="รายการชิ้นส่วน"></nav>
   <aside class="panel card" id="card" aria-live="polite"></aside>

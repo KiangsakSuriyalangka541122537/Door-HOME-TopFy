@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05090c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ประตูบ้าน">
+<title>ควบคุมประตูหน้าบ้าน</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* หน้าควบคุมประตูสำหรับมือถือ: เบา ไม่มี 3D · โทนสีเดียวกับหน้าแบบจำลอง */
+:root{color-scheme:dark;--bg:#05090c;--pan:#0b141a;--pan2:#101c24;--ln:rgba(110,214,255,.18);--ln2:rgba(110,214,255,.4);--cy:#5ddcff;--am:#ffb23e;--ink:#e2ecf1;--mut:#86a0ac;--red:#ff4d5a;--ok:#6ff0b0;--rad:14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans Thai",system-ui,sans-serif}
+h1,h2,.n{font-family:"Chakra Petch","IBM Plex Sans Thai",sans-serif;margin:0}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--cy)}
+.wrap{max-width:560px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 14px calc(84px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.top h1{font-size:20px;flex:1}
+.pill{font-size:12px;border:1px solid var(--am);color:var(--am);border-radius:99px;padding:2px 10px;white-space:nowrap}
+.pill.live{border-color:var(--ok);color:var(--ok)}
+.lnk{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--ln2);border-radius:10px;padding:6px 10px;text-decoration:none;font-size:14px;white-space:nowrap}
+.card{background:var(--pan);border:1px solid var(--ln);border-radius:var(--rad);padding:16px;margin-bottom:12px}
+.demo{font-size:13px;color:var(--mut);background:rgba(255,178,62,.07);border-color:rgba(255,178,62,.35)}
+.demo b{color:var(--am)}
+/* สถานะประตู */
+.state{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.state .n{font-size:28px}
+.state .pct{font:600 22px "Chakra Petch";color:var(--cy)}
+.sub{color:var(--mut);font-size:14px;min-height:21px}
+svg.plan{width:100%;height:auto;display:block;margin:12px 0 4px}
+.flag{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.flag span{font-size:12px;border:1px solid var(--ln);border-radius:99px;padding:2px 9px;color:var(--mut)}
+.flag span.on{border-color:var(--red);color:var(--red)}
+.flag span.ok{border-color:rgba(111,240,176,.5);color:var(--ok)}
+/* ปุ่มสั่งงาน */
+.ctl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{position:relative;overflow:hidden;border:1px solid var(--ln2);background:var(--pan2);border-radius:var(--rad);min-height:84px;font:600 22px "Chakra Petch";display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.big small{font:400 12px "IBM Plex Sans Thai";color:var(--mut)}
+.big.open{border-color:var(--ok);color:var(--ok)}
+.big.close{border-color:var(--cy);color:var(--cy)}
+.big.stop{grid-column:1/-1;border-color:var(--red);color:var(--red);min-height:64px}
+.big.walk{grid-column:1/-1;min-height:52px;font-size:17px;flex-direction:row;gap:8px}
+.big:disabled{opacity:.35;cursor:not-allowed}
+.big .fill{position:absolute;left:0;bottom:0;height:4px;width:0;background:currentColor}
+.big:active:not(:disabled){transform:scale(.98)}
+.hint{font-size:12px;color:var(--mut);text-align:center;margin-top:8px}
+/* แท็บ */
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(8,15,20,.96);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.tabs button{flex:1;border:0;background:none;padding:10px 4px 12px;font-size:13px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+.tabs button i{font-style:normal;font-size:20px;line-height:1}
+.tabs button[aria-selected=true]{color:var(--cy)}
+section[hidden]{display:none}
+/* ตั้งค่า */
+h2{font-size:17px;margin:4px 0 10px;color:var(--cy)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--ln)}
+.row:last-child{border-bottom:0}
+.row label{flex:1}
+.row label small{display:block;color:var(--mut);font-size:12px}
+.row input[type=number]{width:84px;background:var(--bg);border:1px solid var(--ln2);border-radius:8px;padding:6px 8px;text-align:right}
+.row .u{color:var(--mut);font-size:13px;margin-left:4px}
+.sw{appearance:none;-webkit-appearance:none;width:48px;height:28px;border-radius:99px;background:#26343c;position:relative;cursor:pointer;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#cfe0e8;transition:transform .2s}
+.sw:checked{background:var(--ok)}.sw:checked::after{transform:translateX(20px)}
+.btn{border:1px solid var(--ln2);background:var(--pan2);border-radius:10px;padding:9px 14px;cursor:pointer}
+.btn.warn{border-color:var(--red);color:var(--red)}
+.saved{font-size:13px;color:var(--ok);min-height:20px;text-align:center}
+/* ประวัติ */
+.log{list-style:none;margin:0;padding:0}
+.log li{display:grid;grid-template-columns:56px 1fr;gap:8px;padding:10px 0;border-bottom:1px solid var(--ln)}
+.log time{font:500 14px "Chakra Petch";color:var(--mut)}
+.log b{font-weight:600}
+.log small{display:block;color:var(--mut);font-size:12px}
+.empty{color:var(--mut);text-align:center;padding:24px 0}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--pan2);border:1px solid var(--ln2);border-radius:10px;padding:10px 16px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>ประตูหน้าบ้าน</h1>
+    <span class="pill" id="mode">โหมดสาธิต</span>
+    <a class="lnk" href="index.html" title="เปิดแบบจำลอง 3 มิติ (หนัก ใช้เน็ตมาก)">🧊 แบบ 3D</a>
+  </div>
+
+  <!-- ===== ควบคุม ===== -->
+  <section id="pControl">
+    <div class="card demo"><b>โหมดสาธิต:</b> ยังไม่ได้ต่อกับประตูจริง ปุ่มทั้งหมดขยับเฉพาะภาพบนจอ · เมื่อติดตั้งกล่องควบคุมแล้ว หน้านี้จะสั่งประตูจริงได้</div>
+
+    <div class="card" aria-live="polite">
+      <div class="state"><span class="n" id="stTxt">ปิดสนิท</span><span class="pct" id="stPct">0%</span></div>
+      <svg class="plan" viewBox="0 0 320 70" role="img" aria-label="ตำแหน่งบานประตู">
+        <rect x="0" y="30" width="320" height="10" fill="#14232c"/>
+        <rect x="10" y="22" width="150" height="26" rx="2" fill="none" stroke="rgba(110,214,255,.25)" stroke-dasharray="4 4"/>
+        <text x="85" y="66" fill="#86a0ac" font-size="11" text-anchor="middle">ช่องรถผ่าน</text>
+        <text x="240" y="66" fill="#86a0ac" font-size="11" text-anchor="middle">ฝั่งเก็บบาน · มอเตอร์</text>
+        <rect id="leaf" x="10" y="24" width="150" height="22" rx="2" fill="#7a4a2a" stroke="#d9a066"/>
+        <rect x="160" y="16" width="8" height="38" fill="#2c3b44"/>
+        <circle id="lamp" cx="164" cy="10" r="5" fill="#3a2a10"/>
+      </svg>
+      <div class="sub" id="stSub">พร้อมใช้งาน</div>
+      <div class="flag"><span id="fPhoto" class="ok">โฟโตเซลล์ ว่าง</span><span id="fAuto">ปิดอัตโนมัติ —</span></div>
+    </div>
+
+    <div class="ctl">
+      <button class="big open" id="bOpen" data-cmd="open">เปิด<small id="bOpenS">เปิดสุด</small><span class="fill"></span></button>
+      <button class="big close" id="bClose" data-cmd="close">ปิด<small>ปิดสนิท</small><span class="fill"></span></button>
+      <button class="big walk" id="bWalk" data-cmd="walk">🚶 เปิดให้คนเดิน <small id="bWalkS"></small><span class="fill"></span></button>
+      <button class="big stop" id="bStop" data-cmd="stop">■ หยุด<span class="fill"></span></button>
+    </div>
+    <p class="hint" id="hint"></p>
+
+    <div class="card" style="margin-top:12px">
+      <h2>ทดลองสถานการณ์</h2>
+      <div class="row"><label for="simObs">มีรถ/คนขวางแนวประตู<small>ลองดูว่าประตูหยุดและถอยกลับเองไหม</small></label><input type="checkbox" class="sw" id="simObs"></div>
+      <div class="row"><label>รถของบ้านขับเข้าใกล้<small>จำลองบีคอนในรถเข้าวงสั่งเปิด</small></label><button class="btn" id="simCar">🚗 จำลอง</button></div>
+    </div>
+  </section>
+
+  <!-- ===== ประวัติ ===== -->
+  <section id="pLog" hidden>
+    <div class="card">
+      <h2>ประวัติการเปิด–ปิด</h2>
+      <ul class="log" id="log"></ul>
+      <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn warn" id="clrLog">ล้างประวัติ</button></div>
+    </div>
+  </section>
+
+  <!-- ===== ตั้งค่า ===== -->
+  <section id="pSet" hidden>
+    <form id="fSet" autocomplete="off">
+      <div class="card">
+        <h2>การปิดอัตโนมัติ</h2>
+        <div class="row"><label for="autoClose">ปิดเองหลังเปิดสุด</label><input type="checkbox" class="sw" id="autoClose"></div>
+        <div class="row"><label for="closeDelay">รอก่อนปิด<small>นับเมื่อประตูเปิดสุดและโฟโตเซลล์ว่าง</small></label><span><input type="number" id="closeDelay" min="5" max="600" step="5" inputmode="numeric"><span class="u">วิ</span></span></div>
+        <div class="row"><label for="walkDelay">รอก่อนปิด (เปิดคนเดิน)</label><span><input type="number" id="walkDelay" min="5" max="300" step="5" inputmode="numeric"><span class="u">วิ</span></span></div>
+      </div>
+      <div class="card">
+        <h2>การเปิด</h2>
+        <div class="row"><label for="walkW">ความกว้างเปิดคนเดิน</label><span><input type="number" id="walkW" min="600" max="2000" step="100" inputmode="numeric"><span class="u">มม.</span></span></div>
+        <div class="row"><label for="bleOn">เปิดเองเมื่อรถของบ้านเข้าใกล้<small>บีคอนในรถ + รหัสหมุนเวียน</small></label><input type="checkbox" class="sw" id="bleOn"></div>
+        <div class="row"><label for="openR">ระยะเริ่มเปิด<small>วัดจากเสาอากาศหน้าบ้าน</small></label><span><input type="number" id="openR" min="5" max="40" step="1" inputmode="numeric"><span class="u">ม.</span></span></div>
+        <div class="row"><label for="nightOff">กลางคืนไม่เปิดเองจากรถ<small>22:00–05:00 ต้องกดจากมือถือ/รีโมทเท่านั้น</small></label><input type="checkbox" class="sw" id="nightOff"></div>
+      </div>
+      <div class="card" id="vehCard">
+        <h2>รถที่เปิดเองได้</h2>
+      </div>
+      <div class="card">
+        <h2>ความปลอดภัยและแจ้งเตือน</h2>
+        <div class="row"><label for="hold">กดค้างเพื่อยืนยันคำสั่ง<small>กันกดโดนตอนมือถืออยู่ในกระเป๋า</small></label><input type="checkbox" class="sw" id="hold"></div>
+        <div class="row"><label for="lampOn">ไฟกระพริบเตือนขณะเคลื่อนที่</label><input type="checkbox" class="sw" id="lampOn"></div>
+        <div class="row"><label for="openAlert">เตือนเมื่อประตูเปิดค้างนานเกิน</label><span><input type="number" id="openAlert" min="1" max="120" step="1" inputmode="numeric"><span class="u">นาที</span></span></div>
+      </div>
+      <div class="card">
+        <h2>การเชื่อมต่อ</h2>
+        <div class="row"><label>สถานะ<small id="connTxt">ยังไม่ได้ต่อกล่องควบคุมที่ประตู (ESP32) — ค่าตั้งเก็บในมือถือเครื่องนี้เท่านั้น</small></label><span class="pill" id="connPill">สาธิต</span></div>
+      </div>
+      <div class="saved" id="saved"></div>
+      <div style="display:flex;gap:10px;justify-content:space-between">
+        <button type="button" class="btn warn" id="reset">คืนค่าเริ่มต้น</button>
+        <button type="submit" class="btn" style="border-color:var(--ok);color:var(--ok)">บันทึก</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-p="pControl"><i>🎛️</i>ควบคุม</button>
+  <button role="tab" aria-selected="false" data-p="pLog"><i>🕘</i>ประวัติ</button>
+  <button role="tab" aria-selected="false" data-p="pSet"><i>⚙️</i>ตั้งค่า</button>
+</nav>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script>
+'use strict';
+// หน้าควบคุมประตู — ตอนนี้เป็นโหมดสาธิต (จำลองบานในหน้าเว็บ)
+// เมื่อมีกล่องควบคุมจริง: แทนที่ GateLink.send() ด้วยการส่งคำสั่งผ่าน Firebase แล้วรับสถานะจริงกลับมา
+const C = window.GATE_CFG || {};
+const TRAVEL = (C.GATE_LEN || 5500) - 500;           // ระยะเลื่อนเต็ม = ช่องรถผ่าน (มม.)
+const SPEED = C.GATE_SPEED || 200;                    // มม./วินาที
+const VEH = C.VEH || {};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/* ---------- ค่าตั้ง ---------- */
+const DEF = {
+  autoClose: true, closeDelay: C.CLOSE_DELAY_S || 30, walkDelay: 15, walkW: 1000,
+  bleOn: true, openR: Math.round((C.OPEN_R || 20000) / 1000), nightOff: false,
+  hold: false, lampOn: true, openAlert: 10,
+  veh: Object.fromEntries(Object.keys(VEH).map(k => [k, true]))
+};
+const LIM = { closeDelay: [5, 600], walkDelay: [5, 300], walkW: [600, 2000], openR: [5, 40], openAlert: [1, 120] };
+const KEY = 'gate.ctl.v1', LOGKEY = 'gate.log.v1';
+function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } }
+let S = Object.assign({}, DEF, load(KEY, {}));
+S.veh = Object.assign({}, DEF.veh, S.veh || {});
+
+function fillForm() {
+  for (const k of ['autoClose', 'bleOn', 'nightOff', 'hold', 'lampOn']) $(k).checked = !!S[k];
+  for (const k of Object.keys(LIM)) $(k).value = S[k];
+  const vc = $('vehCard');
+  vc.querySelectorAll('.row').forEach(r => r.remove());
+  for (const [k, v] of Object.entries(VEH)) {
+    const r = document.createElement('div'); r.className = 'row';
+    r.innerHTML = `<label for="veh_${esc(k)}">${esc(v.n)}</label><input type="checkbox" class="sw" id="veh_${esc(k)}" data-veh="${esc(k)}">`;
+    r.querySelector('input').checked = S.veh[k] !== false;
+    vc.appendChild(r);
+  }
+  $('bWalkS').textContent = `กว้าง ${(S.walkW / 1000).toFixed(1)} ม.`;
+}
+$('fSet').addEventListener('submit', e => {
+  e.preventDefault();
+  for (const k of ['autoClose', 'bleOn', 'nightOff', 'hold', 'lampOn']) S[k] = $(k).checked;
+  for (const [k, [lo, hi]] of Object.entries(LIM)) {
+    const n = Number($(k).value);
+    if (!Number.isFinite(n) || n < lo || n > hi) { $(k).focus(); toast(`ค่านี้ต้องอยู่ระหว่าง ${lo}–${hi}`); return; }
+    S[k] = Math.round(n);
+  }
+  document.querySelectorAll('[data-veh]').forEach(i => { S.veh[i.dataset.veh] = i.checked; });
+  localStorage.setItem(KEY, JSON.stringify(S));
+  fillForm(); render();
+  $('saved').textContent = '✓ บันทึกแล้ว ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+});
+$('reset').addEventListener('click', () => {
+  if (!confirm('คืนค่าตั้งทั้งหมดเป็นค่าเริ่มต้น?')) return;
+  S = JSON.parse(JSON.stringify(DEF)); localStorage.setItem(KEY, JSON.stringify(S)); fillForm(); render(); toast('คืนค่าเริ่มต้นแล้ว');
+});
+
+/* ---------- ประวัติ ---------- */
+let LOG = load(LOGKEY, []);
+function addLog(what, who) {
+  LOG.unshift({ t: Date.now(), what, who }); LOG = LOG.slice(0, 200);
+  localStorage.setItem(LOGKEY, JSON.stringify(LOG)); drawLog();
+}
+function drawLog() {
+  const ul = $('log');
+  if (!LOG.length) { ul.innerHTML = '<li class="empty" style="display:block">ยังไม่มีประวัติ</li>'; return; }
+  let lastDay = '';
+  ul.innerHTML = LOG.map(e => {
+    const d = new Date(e.t), day = d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+    const head = day !== lastDay ? `<li style="display:block;color:var(--cy);font-size:13px;padding-top:14px">${esc(day)}</li>` : '';
+    lastDay = day;
+    return head + `<li><time>${d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}</time><div><b>${esc(e.what)}</b><small>${esc(e.who)}</small></div></li>`;
+  }).join('');
+}
+$('clrLog').addEventListener('click', () => { if (confirm('ล้างประวัติทั้งหมดในเครื่องนี้?')) { LOG = []; localStorage.removeItem(LOGKEY); drawLog(); } });
+
+/* ---------- ประตูจำลอง ---------- */
+const G = { pos: 0, target: 0, dir: 0, obs: false, closeAt: 0, closeFor: 0, openSince: 0, alerted: false, reason: '' };
+const GateLink = {
+  // จุดเดียวที่ต้องเปลี่ยนตอนต่อของจริง: ส่งคำสั่งไปกล่องควบคุม
+  send(cmd, who) { applyCmd(cmd, who); }
+};
+function applyCmd(cmd, who) {
+  G.closeAt = 0;
+  if (cmd === 'stop') { G.target = G.pos; G.dir = 0; addLog('หยุด', who); G.reason = 'หยุดกลางทางตามคำสั่ง'; return; }
+  if (cmd === 'close') {
+    if (G.obs) { toast('มีสิ่งกีดขวางแนวประตู ปิดไม่ได้'); addLog('สั่งปิด แต่ถูกระงับ', who + ' · โฟโตเซลล์ติด'); return; }
+    G.target = 0; G.closeFor = 0; addLog('ปิด', who);
+  } else {
+    const w = cmd === 'walk' ? Math.min(S.walkW, TRAVEL) : TRAVEL;
+    G.target = Math.max(G.pos, w); G.closeFor = cmd === 'walk' ? S.walkDelay : S.closeDelay;
+    addLog(cmd === 'walk' ? 'เปิดให้คนเดิน' : 'เปิด', who);
+  }
+  G.dir = Math.sign(G.target - G.pos); G.reason = '';
+}
+let last = performance.now();
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (G.dir) {
+    if (G.dir < 0 && G.obs) {               // กำลังปิดแล้วเจอสิ่งกีดขวาง → ถอยกลับเปิดสุด
+      G.target = TRAVEL; G.dir = 1; G.reason = 'เจอสิ่งกีดขวาง ถอยกลับเปิดสุด';
+      addLog('ถอยกลับอัตโนมัติ', 'โฟโตเซลล์ตรวจพบสิ่งกีดขวาง'); G.closeFor = S.closeDelay;
+    }
+    G.pos += G.dir * SPEED * dt;
+    if ((G.dir > 0 && G.pos >= G.target) || (G.dir < 0 && G.pos <= G.target)) {
+      G.pos = G.target; G.dir = 0; G.reason = '';
+      if (G.pos > 0 && S.autoClose && G.closeFor) G.closeAt = Date.now() + G.closeFor * 1000;
+    }
+  }
+  if (G.closeAt && !G.dir) {
+    if (G.obs) G.closeAt = Date.now() + G.closeFor * 1000;      // โฟโตเซลล์ติด = เริ่มนับใหม่
+    else if (Date.now() >= G.closeAt) { G.closeAt = 0; G.target = 0; G.dir = -1; G.reason = ''; addLog('ปิดอัตโนมัติ', `ครบ ${G.closeFor} วินาที`); }
+  }
+  if (G.pos > 0) { if (!G.openSince) G.openSince = Date.now(); } else { G.openSince = 0; G.alerted = false; }
+  if (G.openSince && !G.alerted && Date.now() - G.openSince > S.openAlert * 60000) {
+    G.alerted = true; toast(`⚠️ ประตูเปิดค้างเกิน ${S.openAlert} นาที`); addLog('แจ้งเตือนเปิดค้าง', `เกิน ${S.openAlert} นาที`);
+  }
+  render(now);
+  requestAnimationFrame(tick);
+}
+function render(now = performance.now()) {
+  const pct = Math.round(G.pos / TRAVEL * 100);
+  $('leaf').setAttribute('x', 10 + 150 * G.pos / TRAVEL);
+  const lampOn = S.lampOn && G.dir && Math.floor(now / 400) % 2;
+  $('lamp').setAttribute('fill', lampOn ? '#ffb23e' : '#3a2a10');
+  let t, sub;
+  if (G.dir > 0) { t = 'กำลังเปิด'; sub = `อีกประมาณ ${Math.ceil((G.target - G.pos) / SPEED)} วินาที`; }
+  else if (G.dir < 0) { t = 'กำลังปิด'; sub = `อีกประมาณ ${Math.ceil(G.pos / SPEED)} วินาที`; }
+  else if (G.pos <= 0) { t = 'ปิดสนิท'; sub = 'พร้อมใช้งาน'; }
+  else if (G.pos >= TRAVEL) { t = 'เปิดสุด'; sub = 'รถผ่านได้'; }
+  else { t = 'เปิดค้างบางส่วน'; sub = `เปิดอยู่ ${(G.pos / 1000).toFixed(1)} ม.`; }
+  if (G.reason) sub = G.reason;
+  $('stTxt').textContent = t; $('stPct').textContent = pct + '%'; $('stSub').textContent = sub;
+  $('fPhoto').textContent = G.obs ? 'โฟโตเซลล์ มีสิ่งกีดขวาง' : 'โฟโตเซลล์ ว่าง';
+  $('fPhoto').className = G.obs ? 'on' : 'ok';
+  const left = G.closeAt ? Math.max(0, Math.ceil((G.closeAt - Date.now()) / 1000)) : 0;
+  $('fAuto').textContent = !S.autoClose ? 'ปิดอัตโนมัติ: ปิดใช้' : left ? `ปิดเองใน ${left} วิ` : `ปิดอัตโนมัติ ${S.closeDelay} วิ`;
+  $('fAuto').className = left ? 'on' : '';
+  $('bOpen').disabled = G.dir > 0 || G.pos >= TRAVEL;
+  $('bClose').disabled = G.dir < 0 || (G.pos <= 0 && !G.dir);
+  $('bWalk').disabled = G.dir !== 0 || G.pos >= Math.min(S.walkW, TRAVEL);
+  $('bStop').disabled = !G.dir;
+  $('hint').textContent = S.hold ? 'กดค้างปุ่มประมาณครึ่งวินาทีเพื่อสั่งงาน' : '';
+}
+
+/* ---------- ปุ่ม (รองรับกดค้างยืนยัน) ---------- */
+const HOLD_MS = 600;
+document.querySelectorAll('.big').forEach(b => {
+  let timer = 0, start = 0, raf = 0;
+  const fill = b.querySelector('.fill');
+  const fire = () => { cancel(); if (navigator.vibrate) navigator.vibrate(30); GateLink.send(b.dataset.cmd, 'มือถือ (หน้านี้)'); };
+  const cancel = () => { clearTimeout(timer); cancelAnimationFrame(raf); timer = 0; fill.style.width = '0'; };
+  const grow = () => { fill.style.width = Math.min(100, (performance.now() - start) / HOLD_MS * 100) + '%'; if (timer) raf = requestAnimationFrame(grow); };
+  b.addEventListener('pointerdown', e => {
+    if (b.disabled) return;
+    // ปุ่มหยุดต้องทำงานทันทีเสมอ ไม่ต้องกดค้าง
+    if (!S.hold || b.dataset.cmd === 'stop') return;
+    e.preventDefault(); start = performance.now(); timer = setTimeout(fire, HOLD_MS); grow();
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => { if (timer) cancel(); }));
+  b.addEventListener('click', () => { if (b.disabled) return; if (!S.hold || b.dataset.cmd === 'stop') fire(); });
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+
+/* ---------- ทดลองสถานการณ์ ---------- */
+$('simObs').addEventListener('change', e => { G.obs = e.target.checked; render(); });
+$('simCar').addEventListener('click', () => {
+  const on = Object.entries(VEH).filter(([k]) => S.veh[k] !== false);
+  if (!S.bleOn) { toast('ปิดการเปิดเองจากรถไว้ในหน้าตั้งค่า'); return; }
+  if (!on.length) { toast('ยังไม่ได้เลือกรถที่เปิดเองได้'); return; }
+  const h = new Date().getHours();
+  const [, v] = on[Math.floor(Math.random() * on.length)];
+  if (S.nightOff && (h >= 22 || h < 5)) { toast('ช่วงกลางคืน ไม่เปิดเองจากรถ'); addLog('ไม่เปิดให้รถ', v.n + ' · ช่วงกลางคืน'); return; }
+  if (G.pos >= TRAVEL && !G.dir) { toast('ประตูเปิดอยู่แล้ว'); return; }
+  toast(`🚗 ${v.n} เข้าวง ${S.openR} ม. → สั่งเปิด`);
+  GateLink.send('open', `${v.n} · บีคอนในรถ`);
+});
+
+/* ---------- แท็บ / ข้อความ ---------- */
+document.querySelectorAll('.tabs button').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === t));
+  document.querySelectorAll('.wrap > section').forEach(s => s.hidden = s.id !== t.dataset.p);
+  if (t.dataset.p === 'pSet') { fillForm(); $('saved').textContent = ''; }
+  history.replaceState(null, '', '#' + t.dataset.p.slice(1).toLowerCase());
+  scrollTo(0, 0);
+}));
+let tt = 0;
+function toast(m) { const e = $('toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2600); }
+
+fillForm(); drawLog();
+const h0 = location.hash.slice(1);
+const tab0 = document.querySelector(`.tabs button[data-p="p${h0.charAt(0).toUpperCase() + h0.slice(1)}"]`);
+if (tab0) tab0.click();
+requestAnimationFrame(tick);
+</script>
+</body>
