@@ -34,8 +34,9 @@ node .claude/hooks/autopush.test.js   # ทดสอบ hook อัปขึ้�
 - `config.js` ตั้ง `window.GATE_CFG` ก่อนโหลดโมดูล — ค่าประมาณทั้งหมดต้องอยู่ที่นี่ ไม่ฝังตัวเลขใหม่ในโค้ด
 - ฉากถูกกลับด้านแบบกระจก (`scene.scale.x = -1`) ให้มองจากในบ้านแล้วมอเตอร์อยู่ขวา: พิกัดในโค้ดคือพิกัดแบบ (x+ = ทางที่บานเปิด, z+ = ฝั่งถนน)
 
-## เฟิร์มแวร์ ESP32 (ยังไม่เริ่ม)
-- จะอยู่ในโฟลเดอร์ `firmware/` ใช้ PlatformIO หรือ arduino-cli อัปลงบอร์ดผ่านสาย USB จากเครื่องที่เสียบบอร์ด
+## เฟิร์มแวร์ ESP32
+- โฟลเดอร์ `firmware/` ใช้ PlatformIO (`python -m pip install --user platformio`) อัปลงบอร์ดผ่าน USB จากเครื่องที่เสียบบอร์ด · คู่มือทดสอบบนโต๊ะ `firmware/README.md`
+- `bench-gate/` (ESP32-WROOM-32U) และ `bench-beacon/` (ESP32-C3 SuperMini) = โค้ดทดสอบ ยังไม่ใช่ของใช้จริง (บีคอนยังไม่มี HMAC)
 - ขา GPIO และตรรกะต้องตรงกับระบบจำลองใน index.html (ESP/BRD) — แก้ที่หนึ่งต้องแก้อีกที่
 - รหัส Wi-Fi/คีย์อยู่ใน `firmware/**/secrets.h` (ถูก .gitignore) มีแค่ `secrets.example.h` ใน repo
 
