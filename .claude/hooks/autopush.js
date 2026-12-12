@@ -34,7 +34,7 @@ function main(dir) {
   const d = new Date(), pad = n => String(n).padStart(2, '0');
   const when = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const head = staged.slice(0, 6).join(', ') + (staged.length > 6 ? ` และอีก ${staged.length - 6} ไฟล์` : '');
-  run(dir, 'commit', '-q', '-m', `อัปเดตอัตโนมัติ ${when}: ${head}`, '-m', `เครื่อง: ${require('os').hostname()}`);
+  run(dir, 'commit', '-q', '-m', `อัปเดตอัตโนมัติ ${when}: ${head}`, '-m', `เครื่อง: ${require('os').hostname()}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`);
   let remote = '';
   try { remote = run(dir, 'remote'); } catch {}
   if (!remote) return { st: 'committed-no-remote', n: staged.length };
