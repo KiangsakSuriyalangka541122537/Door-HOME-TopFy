@@ -1,6 +1,7 @@
 node_modules/
 edgeprof/
 *.png
+!icons/*.png
 .vercel
 .env*
 .DS_Store
