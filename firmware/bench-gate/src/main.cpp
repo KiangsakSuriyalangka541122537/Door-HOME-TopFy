@@ -22,8 +22,8 @@ const int PIN_LED = 2;        // ไฟบนบอร์ด DevKit (กะพ�
 // ---------- ค่าตั้ง (ตรงกับ config.js) ----------
 const bool RELAY_ACTIVE_HIGH = true;   // จัมเปอร์บนโมดูลรีเลย์ตั้งที่ H
 const uint32_t RELAY_PULSE_MS = 500;
-const float TX_1M = -59.0f;            // แรงสัญญาณที่ 1 เมตร (ปรับตามที่วัดได้จริง)
-const float PATH_N = 2.2f;             // ค่าการลดทอนสัญญาณ
+const float TX_1M = -70.0f;            // แรงสัญญาณที่ 1 เมตร (วัดจริงที่โล่ง 13 ธ.ค. 2569)
+const float PATH_N = 1.75f;            // ค่าการลดทอนสัญญาณ (วัดจริงที่โล่ง)
 const float OPEN_R_M = 20.0f;          // วงสั่งเปิด
 const char *BEACON_PREFIX = "GATE-";
 

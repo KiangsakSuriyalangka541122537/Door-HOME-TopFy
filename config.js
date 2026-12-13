@@ -37,7 +37,9 @@ window.GATE_CFG = {
   LOST_TIMEOUT_S: 5,         // ไม่ได้ยินเกินนี้ = หาย
   CLOSE_DELAY_S: 30,         // รอก่อนสั่งปิดหลังรถเข้าจอด
   BOOT_GUARD_S: 10,          // หลังบูตห้ามสั่งอะไรช่วงนี้
-  RSSI: { tx1m: -59, n: 2.2, noise: 2, advMs: 250, rise: 0.8, still: 0.6 },
+  // RSSI tx1m/n: วัดจริงที่โล่ง 13 ธ.ค. 2569 (ตัวคุม WROOM-32 เสาในตัว + บีคอน C3 SuperMini ถือในมือ)
+  //   1 ม. ≈ -70 · 5 ม. ≈ -82 · 10 ม. ≈ -88 · 20 ม. ≈ -92 · 21 ม. หลุด → ยังไม่ได้วัดตอนบีคอนอยู่ในรถ
+  RSSI: { tx1m: -70, n: 1.75, noise: 2, advMs: 250, rise: 0.8, still: 0.6 },
   RELAY_MODE: 'dual',        // 'dual' = บอร์ดมีขั้ว OPEN/CLOSE แยก · 'step' = มีขั้ว STEP ขั้วเดียว
   RELAY_PULSE_MS: 500,
   RXB6_ENABLED: false,       // true เมื่อบอร์ดจับคู่สวิตช์ผนังไม่ได้
